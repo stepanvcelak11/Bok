@@ -1,14 +1,18 @@
 // Editor knihy: strom kapitol a scén, text, panel scény.
-import { h, icon, uid, wordsLabel, num, when, htmlText, clamp } from '../util.js';
-import { get, put, del, settings, setSetting } from '../store.js';
-import { newScene, bookWords, chapterWords, bookCards, mentions, snapshot, snapshots, SCENE_STATES } from '../model.js';
+import { h, icon, uid, wordsLabel, num, when, htmlText, textOf, clamp } from '../util.js';
+import { get, put, settings, setSetting } from '../store.js';
+import { newScene, bookWords, chapterWords, bookCards, mentions, snapshot, snapshots, trashScene, trashChapter, restoreTrash, SCENE_STATES } from '../model.js';
 import { iconBtn, btn, menu, toast, dialog, dragSort, moveById } from '../ui.js';
 import { createEditor } from '../editor.js';
 import { focusMode, saveBadge, go } from '../shell.js';
-import { avatar } from './world.js';
+import { avatar, cardDialog } from './world.js';
+import { sparkDialog } from './spark.js';
+import { findDialog, takeFind, searchRe } from './find.js';
+import { analyze } from '../analysis.js';
 import { textStyleMenu } from './settings.js';
 
 const closed = new Set(); // sbalené kapitoly
+const places = (() => { try { return JSON.parse(localStorage['pismak:mista'] || '{}'); } catch { return {}; } })(); // kde jsem v které scéně skončil
 
 export default function manuscript(root, b, sub) {
   let scene = null, ed = null;
@@ -67,18 +71,20 @@ export default function manuscript(root, b, sub) {
     rename(tree.querySelector(`[data-id="${c.id}"] .name`), c, save);
   }
   function duplicate(s) { ed?.flush(); const n = newScene(b.id, `${s.title} (kopie)`, s.html); n.synopsis = s.synopsis; const c = chapterOf(s.id); c.scenes.splice(c.scenes.indexOf(s.id) + 1, 0, n.id); save(); open(n.id); }
+  const undo = id => ({ label: 'Vrátit', run: () => go(restoreTrash(id) || 'kos') });
   function removeScene(s) {
     ed?.flush();
-    const c = chapterOf(s.id), at = c.scenes.indexOf(s.id), ids = order(), next = ids[ids.indexOf(s.id) + 1] || ids[ids.indexOf(s.id) - 1];
-    c.scenes.splice(at, 1); if (s === scene) close(); del('scenes', s.id); save(); s === scene || !scene ? open(next) : drawTree();
-    toast(`Scéna „${s.title}“ je smazaná`, { label: 'Vrátit', run: () => { put('scenes', s); if (!b.chapters.includes(c)) b.chapters.push(c); c.scenes.splice(at, 0, s.id); save(); alive ? open(s.id) : go(`kniha-${b.id}-editor-${s.id}`); } });
+    const ids = order(), i = ids.indexOf(s.id), next = ids[i + 1] || ids[i - 1], mine = s === scene;
+    if (mine) close();
+    const id = trashScene(b, s); mine || !scene ? open(next) : drawTree();
+    toast(`Scéna „${s.title}“ je v koši`, undo(id));
   }
   function removeChapter(c) {
     ed?.flush();
-    const at = b.chapters.indexOf(c), list = c.scenes.map(id => get('scenes', id)).filter(Boolean), mine = scene && c.scenes.includes(scene.id);
+    const mine = scene && c.scenes.includes(scene.id);
     if (mine) close();
-    b.chapters.splice(at, 1); list.forEach(s => del('scenes', s.id)); save(); mine ? open(order()[0]) : drawTree();
-    toast(`Kapitola „${c.title}“ je smazaná`, { label: 'Vrátit', run: () => { list.forEach(s => put('scenes', s)); b.chapters.splice(at, 0, c); save(); if (alive) open(list[0]?.id || scene?.id); else go(`kniha-${b.id}-editor`); } });
+    const id = trashChapter(b, c); mine ? open(order()[0]) : drawTree();
+    toast(`Kapitola „${c.title}“ je v koši`, undo(id));
   }
   function shiftChapter(c, d) { const i = b.chapters.indexOf(c); b.chapters.splice(i, 1); b.chapters.splice(clamp(i + d, 0, b.chapters.length), 0, c); save(); drawTree(); }
   function shiftScene(s, d) {
@@ -108,7 +114,8 @@ export default function manuscript(root, b, sub) {
     const el = tree.querySelector(`[data-id="${scene.id}"] small`); if (el) el.textContent = num(scene.words);
     const c = chapterOf(scene.id), ce = c && tree.querySelector(`[data-id="${c.id}"] small`); if (ce) ce.textContent = num(chapterWords(c));
   };
-  function close() { ed?.destroy(); ed = null; scene = null; }
+  function remember() { const x = center.querySelector('.page-scroll'); if (scene && x) { places[scene.id] = Math.round(x.scrollTop); try { localStorage['pismak:mista'] = JSON.stringify(places); } catch {} } }
+  function close() { remember(); ed?.destroy(); ed = null; scene = null; }
   function open(id) {
     close();
     document.body.classList.remove('show-tree');
@@ -125,13 +132,15 @@ export default function manuscript(root, b, sub) {
     const ids = order(), i = ids.indexOf(s.id), nav = (k, lab) => ids[k] ? h('button.link', { type: 'button', onclick: () => open(ids[k]) }, lab === 'prev' ? '← ' : '', get('scenes', ids[k]).title, lab === 'next' ? ' →' : '') : h('span');
     center.replaceChildren(
       h('div.ed-bar', iconBtn('list', 'Obsah knihy', () => { document.body.classList.toggle('show-tree'); }, 'only-narrow'), ed.toolbar,
-        h('div.ed-bar-end', iconBtn('type', 'Vzhled textu', textStyleMenu), iconBtn('history', 'Verze scény', versions), iconBtn('maximize-2', 'Režim soustředění (F9)', () => { focusMode(true); ed.focus(false); }), iconBtn('panel-right', 'Panel scény', toggleInsp))),
+        h('div.ed-bar-end', iconBtn('life-buoy', 'Nevím, jak dál', () => sparkDialog(t => ed.append(t))), iconBtn('replace', 'Najít a nahradit (Ctrl+H)', () => find()), iconBtn('type', 'Vzhled textu', textStyleMenu), iconBtn('history', 'Verze scény', versions), iconBtn('maximize-2', 'Režim soustředění (F9)', () => { focusMode(true); ed.focus(false); }), iconBtn('panel-right', 'Panel scény', toggleInsp))),
       h('div.page-scroll', { onclick: e => { if (e.target === e.currentTarget) ed.focus(); } }, h('div.page',
         h('p.crumb', chapterOf(s.id)?.title),
         h('input.scene-title', { value: s.title, 'aria-label': 'Název scény', oninput: e => { s.title = e.target.value.trim() || 'Bez názvu'; put('scenes', s); const n = tree.querySelector(`[data-id="${s.id}"] .name`); if (n) n.textContent = s.title; }, onkeydown: e => { if (e.key === 'Enter') { e.preventDefault(); ed.focus(false); } } }),
         ed.el, h('div.scene-nav', nav(i - 1, 'prev'), nav(i + 1, 'next')))),
       h('div.status', counts, saveBadge()));
     drawTree(); drawInsp(); sync();
+    center.querySelector('.page-scroll').scrollTop = places[s.id] || 0;
+    tree.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' });
     if (s.words === 0 && matchMedia('(pointer: fine)').matches) ed.focus();
   }
 
@@ -139,18 +148,23 @@ export default function manuscript(root, b, sub) {
   const narrow = matchMedia('(max-width: 1180px)');
   function toggleInsp() { if (narrow.matches) document.body.classList.toggle('show-insp'); else { setSetting({ inspector: !settings().inspector }); root.classList.toggle('no-insp', !settings().inspector); } }
   root.classList.toggle('no-insp', !settings().inspector);
-  const found = h('div.mentions');
+  const found = h('div.mentions'), facts = h('dl.facts'), words = h('div.chips.words');
   function drawMentions() {
     if (!scene) return;
-    const list = mentions(bookCards(b), htmlText(scene.html));
-    found.replaceChildren(...(list.length ? list.map(c => h('a', { href: `#kniha-${b.id}-svet-${c.id}` }, avatar(c, 28), h('span', c.name))) : [h('p.muted', 'Jakmile v textu padne jméno z karet světa, objeví se tady.')]));
+    const list = mentions(bookCards(b), textOf(scene));
+    found.replaceChildren(...(list.length ? list.map(c => h('button', { type: 'button', onclick: () => cardDialog(b, c, drawMentions) }, avatar(c, 28), h('span', c.name))) : [h('p.muted', 'Jakmile v textu padne jméno z karet světa, objeví se tady.')]));
+    const a = analyze(textOf(scene)), row = (t, v) => h('div', h('dt', t), h('dd', v));
+    facts.replaceChildren(row('Čtení', `${Math.max(1, Math.round(a.minutes))} min`), row('Normostrany', a.pages.toLocaleString('cs-CZ', { maximumFractionDigits: 1 })), row('Slov ve větě', num(a.avg)), row('Přímá řeč', `${Math.round(a.dialog * 100)} %`));
+    const rep = a.top.filter(x => x[1] > 2).slice(0, 6);
+    words.replaceChildren(...(rep.length ? rep.map(([w, n]) => h('button', { type: 'button', title: 'Ukázat v textu', onclick: () => ed.reveal(searchRe(w, false, true), 0) }, w, h('small', String(n)))) : [h('p.muted', 'Nic se tu nápadně neopakuje.')]));
   }
   function drawInsp() {
     const s = scene;
     insp.replaceChildren(
       h('label.field', 'O čem scéna je', h('textarea', { rows: 4, placeholder: 'Jedna dvě věty pro orientaci', oninput: e => { s.synopsis = e.target.value; put('scenes', s); } }, s.synopsis || '')),
       h('label.field', 'Stav', h('select', { value: s.state || '', onchange: e => { s.state = e.target.value; put('scenes', s); drawTree(); } }, SCENE_STATES.map(([k, t]) => h('option', { value: k }, t)))),
-      h('div.field', 'Zmínky ve scéně', found));
+      h('label.field', 'Poznámky ke scéně', h('textarea', { rows: 3, placeholder: 'Co ověřit, co přepsat. Do exportu se nedostanou.', oninput: e => { s.notes = e.target.value; put('scenes', s); } }, s.notes || '')),
+      h('div.field', 'Zmínky ve scéně', found), h('div.field', 'Opakovaná slova', words), facts);
     drawMentions();
   }
 
@@ -169,7 +183,20 @@ export default function manuscript(root, b, sub) {
     });
   }
 
-  let alive = true;
+  /* ---------- hledání a zkratky ---------- */
+  function find(q = String(getSelection()).trim().slice(0, 60)) {
+    ed?.flush();
+    return findDialog(b, q, { onOpen: (s, re, i) => { if (s !== scene) open(s.id); ed.reveal(re, i); }, onChange: () => { const id = scene?.id; ed?.destroy(); ed = null; scene = null; open(id); } });
+  }
+  const keys = e => {
+    if (document.querySelector('dialog[open]')) return;
+    const mod = e.ctrlKey || e.metaKey, ids = order(), i = scene ? ids.indexOf(scene.id) : 0;
+    if (mod && !e.altKey && e.key.toLowerCase() === 'h') { e.preventDefault(); find(); }
+    else if (mod && e.altKey && e.code === 'KeyN') { e.preventDefault(); addScene(); }
+    else if (e.altKey && !mod && /^Page(Up|Down)$/.test(e.key)) { e.preventDefault(); const n = ids[i + (e.key === 'PageDown' ? 1 : -1)]; if (n) open(n); }
+  };
+  addEventListener('keydown', keys);
   open(sub || b.lastScene);
-  return () => { alive = false; close(); root.classList.remove('fill', 'no-insp'); document.body.classList.remove('show-tree', 'show-insp'); };
+  const q = takeFind(); if (q) setTimeout(() => find(q));
+  return () => { removeEventListener('keydown', keys); close(); root.classList.remove('fill', 'no-insp'); document.body.classList.remove('show-tree', 'show-insp'); };
 }

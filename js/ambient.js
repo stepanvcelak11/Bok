@@ -8,7 +8,11 @@ export const SOUNDS = [
   { key: 'dest', label: 'Déšť', icon: 'cloud-rain' },
   { key: 'kavarna', label: 'Kavárna', icon: 'coffee' },
   { key: 'krb', label: 'Praskající krb', icon: 'flame' },
-  { key: 'sum', label: 'Bílý šum', icon: 'waves' },
+  { key: 'sum', label: 'Bílý šum', icon: 'audio-lines' },
+  { key: 'more', label: 'Mořské vlny', icon: 'waves' },
+  { key: 'vitr', label: 'Vítr', icon: 'wind' },
+  { key: 'noc', label: 'Letní noc', icon: 'moon-star' },
+  { key: 'vlak', label: 'Noční vlak', icon: 'train-front' },
 ];
 const RATE = 32000, TAU = Math.PI * 2, rnd = () => Math.random() * 2 - 1;
 let ctx, master;
@@ -44,6 +48,25 @@ const GEN = {
     }
     drops(out, 9, () => { const lp = lowpass(1500 + Math.random() * 6000); return { len: .004 + Math.random() * .014, amp: .15 + Math.random() ** 4 * .9, f: () => lp(rnd()) * 1.6 }; });
     drops(out, .5, () => { const f = 180 + Math.random() * 300; return { len: .05, amp: .35, f: t => Math.sin(TAU * f * t) * .5 + rnd() * .5 }; });
+  },
+  more(out) {
+    for (const [c, ch] of out.entries()) {
+      const lp = lowpass(900), hi = lowpass(5000), low = lowpass(140), n = ch.length;
+      for (let i = 0; i < n; i++) { const w = (i / RATE / 8 + c * .06) % 1, swell = w < .3 ? (w / .3) ** 2 : Math.exp(-(w - .3) * 5), x = rnd(); ch[i] = lp(x) * (.25 + swell * .8) + hi(x) * swell ** 2 * .3 + low(x) * .5; }
+    }
+  },
+  vitr(out) {
+    for (const ch of out) { const n = ch.length, p = Math.random() * TAU; let y1 = 0, y2 = 0; const low = lowpass(250);
+      for (let i = 0; i < n; i++) { const t = TAU * i / n, g = .5 + .28 * Math.sin(t * 2 + p) + .2 * Math.sin(t * 5 + p * 2), f = 260 + 420 * g, r = Math.exp(-Math.PI * f / 3 / RATE), x = rnd(), y = (1 - r) * x + 2 * r * Math.cos(TAU * f / RATE) * y1 - r * r * y2; y2 = y1; y1 = y; ch[i] = y * g * 1.6 + low(x) * .25; } }
+  },
+  noc(out) {
+    for (const ch of out) { const lp = lowpass(500); for (let i = 0; i < ch.length; i++) ch[i] = lp(rnd()) * .1; }
+    for (let v = 0; v < 6; v++) { const f = 3800 + Math.random() * 1100, rate = 1.4 + Math.random(), pan = Math.random(), amp = .012 + Math.random() * .03, off = Math.random();
+      for (let i = 0; i < out[0].length; i++) { const t = i / RATE, c = (t * rate + off) % 1; if (c > .42) continue; const p = (c / .14) % 1, s = Math.sin(TAU * f * t) * Math.sin(Math.PI * p) ** 2 * amp; out[0][i] += s * (1 - pan); out[1][i] += s * pan; } }
+  },
+  vlak(out) {
+    for (const ch of out) { const a = lowpass(90), b = lowpass(420); for (let i = 0; i < ch.length; i++) { const t = i / RATE; ch[i] = a(rnd()) * 2.4 * (1 + .15 * Math.sin(TAU * t * .5)) + b(rnd()) * .22; } }
+    const n = out[0].length; for (let t = 0; t < n / RATE; t += 1) for (const [d, g] of [[0, 1], [.13, .8], [.5, .55], [.63, .45]]) { const at = Math.floor((t + d) * RATE), lp = lowpass(700); for (let i = 0; i < RATE * .09 && at + i < n; i++) { const s = (lp(rnd()) * 1.6 + Math.sin(TAU * 105 * i / RATE) * .5) * Math.exp(-i / RATE / .02) * g * .5; out[0][at + i] += s; out[1][at + i] += s * .85; } }
   },
   kavarna(out) {
     const n = out[0].length;
@@ -91,7 +114,7 @@ function start(key) {
   if (!cache[key]) { const [l, r] = render(key), b = ctx.createBuffer(2, l.length, RATE); b.copyToChannel(l, 0); b.copyToChannel(r, 1); cache[key] = b; }
   const src = ctx.createBufferSource(), g = ctx.createGain();
   src.buffer = cache[key]; src.loop = true; src.connect(g).connect(master);
-  g.gain.setValueAtTime(0, ctx.currentTime); g.gain.linearRampToValueAtTime(1, ctx.currentTime + 1.2);
+  g.gain.setValueAtTime(0, ctx.currentTime); g.gain.linearRampToValueAtTime(level(key), ctx.currentTime + 1.2);
   src.start(0, Math.random() * 10);
   playing.set(key, { src, g });
 }
@@ -106,6 +129,12 @@ function ensure() {
   ctx.resume();
 }
 const applyVolume = () => master && master.gain.setTargetAtTime(settings().volume ** 1.6, ctx.currentTime, .05);
+/** Hlasitost jednoho zvuku v mixu (0 až 1). */
+export const level = key => settings().sounds?.[key] ?? .8;
+export function setLevel(key, v) { setSetting({ sounds: { ...settings().sounds, [key]: v } }); playing.get(key)?.g.gain.setTargetAtTime(v, ctx.currentTime, .05); }
+/** Časovač vypnutí; 0 ho zruší. */
+let sleep = 0; export let sleepAt = 0;
+export function setSleep(min) { clearTimeout(sleep); sleepAt = min ? Date.now() + min * 6e4 : 0; if (min) sleep = setTimeout(() => { sleepAt = 0; if (isPlaying) playPause(); }, min * 6e4); }
 export function setVolume(v) { setSetting({ volume: v }); applyVolume(); }
 export function toggleSound(key) {
   active.has(key) ? active.delete(key) : active.add(key);

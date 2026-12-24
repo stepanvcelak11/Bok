@@ -1,8 +1,9 @@
 // Trezor nápadů: rychlý zápis, štítky, hledání a rozepsání do příběhu.
 import { h, icon, uid, fold, when, plural, num } from '../util.js';
-import { all, put, del } from '../store.js';
-import { newStory } from '../model.js';
+import { all, put } from '../store.js';
+import { newStory, trashIdea, restoreTrash } from '../model.js';
 import { btn, iconBtn, menu, toast, dialog, tagInput } from '../ui.js';
+import { startGuide } from './guide.js';
 import { setTop, go } from '../shell.js';
 
 /** Rychlé pole; slova začínající # se stanou štítky. */
@@ -20,9 +21,10 @@ export function ideaRow(i, refresh) {
   return h('article.idea', { class: i.pinned ? 'pinned' : '' }, h('p', i.text), h('footer', i.pinned && icon('pin', 13), i.tags.map(t => h('span.tag', t)), h('small', when(i.createdAt)),
     iconBtn('ellipsis', 'Možnosti nápadu', e => menu(e.currentTarget, [
       { label: 'Rozepsat na 10 minut', icon: 'timer', run: start },
+      { label: 'Postavit z něj povídku', icon: 'sparkles', run: () => startGuide({ kdo: i.text }) },
       { label: i.pinned ? 'Odepnout' : 'Připnout nahoru', icon: 'pin', run: () => { i.pinned = !i.pinned; put('ideas', i); refresh(); } },
       { label: 'Upravit', icon: 'pencil', run: () => edit(i, refresh) }, null,
-      { label: 'Smazat', icon: 'trash-2', danger: true, run: () => { del('ideas', i.id); refresh(); toast('Nápad je smazaný', { label: 'Vrátit', run: () => { put('ideas', i); refresh(); } }); } }]))));
+      { label: 'Smazat', icon: 'trash-2', danger: true, run: () => { const id = trashIdea(i); refresh(); toast('Nápad je v koši', { label: 'Vrátit', run: () => { restoreTrash(id); go('napady'); } }); } }]))));
 }
 const edit = (i, refresh) => dialog('Upravit nápad', close => {
   let tags = i.tags; const t = h('textarea', { rows: 4, autofocus: true }, i.text);

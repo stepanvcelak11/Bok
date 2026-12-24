@@ -1,15 +1,16 @@
 // Myšlenková mapa: kartičky na nekonečné ploše propojené čarami.
 import { h, icon, uid, clamp } from '../util.js';
 import { get, put } from '../store.js';
-import { bookCards } from '../model.js';
-import { btn, iconBtn, menu, toast, promptBox } from '../ui.js';
+import { bookCards, bookMaps } from '../model.js';
+import { btn, iconBtn, menu, toast, promptBox, confirmBox } from '../ui.js';
+import { go } from '../shell.js';
 import { avatar } from './world.js';
 
 const NS = 'http://www.w3.org/2000/svg', COLORS = 5;
 const s = (t, a, ...k) => { const e = document.createElementNS(NS, t); for (const [x, v] of Object.entries(a)) e.setAttribute(x, v); e.append(...k); return e; };
 
-export default function mindmap(root, b, _, refresh) {
-  const m = b.map, undo = [];
+export default function mindmap(root, b, sub, refresh) {
+  const maps = bookMaps(b), m = maps.find(x => x.id === (sub || b.lastMap)) || maps[0], undo = [];
   let view = m.view ? { ...m.view } : null, sel = null, linkFrom = null, last = JSON.stringify([m.nodes, m.edges]);
   const save = () => { const now = JSON.stringify([m.nodes, m.edges]); if (now !== last) { undo.push(last); if (undo.length > 60) undo.shift(); last = now; } put('books', b); };
   const node = id => m.nodes.find(n => n.id === id), elOf = id => layer.querySelector(`[data-id="${id}"]`);
@@ -18,7 +19,21 @@ export default function mindmap(root, b, _, refresh) {
   const plane = h('div.plane', { tabindex: 0, 'aria-label': 'Plátno myšlenkové mapy' }, stage);
   const bar = h('div.map-bar', { role: 'toolbar', 'aria-label': 'Nástroje mapy' });
   root.classList.add('fill');
-  root.append(h('div.map', plane, bar, hint, h('div.zoom', iconBtn('zoom-out', 'Oddálit', () => zoomBy(1 / 1.25)), iconBtn('scan', 'Zobrazit celou mapu', fit), iconBtn('zoom-in', 'Přiblížit', () => zoomBy(1.25)))));
+  if (b.lastMap !== m.id) { b.lastMap = m.id; put('books', b); }
+  const mapHash = x => `kniha-${b.id}-mapa-${x.id}`, addMap = (name, data = {}) => { const x = { id: uid(), name, nodes: [], edges: [], ...data }; maps.push(x); put('books', b); go(mapHash(x)); };
+  const picker = h('button.btn.map-pick', { type: 'button', onclick: e => menu(e.currentTarget, [...maps.map(x => ({ label: x.name, icon: x === m ? 'check' : 'network', run: () => x !== m && go(mapHash(x)) })), null,
+    { label: 'Nová mapa', icon: 'plus', run: async () => { const n = await promptBox('Nová mapa', '', 'Vytvořit', 'Zápletka, rodokmen, svět…'); if (n) addMap(n); } },
+    { label: 'Mapa vztahů z karet', icon: 'git-branch', run: relations },
+    { label: 'Přejmenovat', icon: 'pencil', run: async () => { const n = await promptBox('Název mapy', m.name); if (n) { m.name = n; put('books', b); refresh(); } } },
+    maps.length > 1 && { label: 'Smazat mapu', icon: 'trash-2', danger: true, run: async () => { if (await confirmBox('Smazat mapu?', `Mapa „${m.name}“ zmizí natrvalo.`)) { maps.splice(maps.indexOf(m), 1); put('books', b); go(mapHash(maps[0])); } } }]) }, icon('network', 16), h('span', m.name), icon('chevron-down', 15));
+  /** Nová mapa se všemi kartami, které mají vazbu; čáry nesou její popis. */
+  function relations() {
+    const cards = bookCards(b), edges = cards.flatMap(c => (c.links || []).filter(l => get('cards', l.to)).map(l => ({ from: c.id, to: l.to, label: l.label }))), used = cards.filter(c => edges.some(e => e.from === c.id || e.to === c.id));
+    if (!used.length) return toast('Nejdřív přidej vazby v kartách postav (záložka Svět).');
+    const R = Math.max(170, used.length * 48), nodes = used.map((c, i) => ({ id: uid(), cardId: c.id, text: c.name, color: 0, x: Math.round(Math.cos(i / used.length * 2 * Math.PI - Math.PI) * R * 1.25), y: Math.round(Math.sin(i / used.length * 2 * Math.PI - Math.PI) * R) })), of = id => nodes.find(n => n.cardId === id).id;
+    addMap('Vztahy', { nodes, edges: edges.map(e => ({ id: uid(), a: of(e.from), b: of(e.to), label: e.label })) });
+  }
+  root.append(h('div.map', plane, picker, bar, hint, h('div.zoom', iconBtn('zoom-out', 'Oddálit', () => zoomBy(1 / 1.25)), iconBtn('scan', 'Zobrazit celou mapu', fit), iconBtn('zoom-in', 'Přiblížit', () => zoomBy(1.25)))));
 
   /* ---------- pohled ---------- */
   const apply = () => { stage.style.transform = `translate(${view.x}px,${view.y}px) scale(${view.z})`; plane.style.setProperty('--gx', view.x + 'px'); plane.style.setProperty('--gy', view.y + 'px'); plane.style.setProperty('--gs', 28 * view.z + 'px'); };
@@ -73,13 +88,15 @@ export default function mindmap(root, b, _, refresh) {
       iconBtn('user', 'Vložit kartu ze světa', ev => { const cards = bookCards(b).filter(c => !m.nodes.some(n => n.cardId === c.id)); cards.length ? menu(ev.currentTarget, cards.map(c => ({ label: c.name, icon: c.type === 'postava' ? 'user' : 'map-pin', run: () => { const r = plane.getBoundingClientRect(); addAt(world(r.left + r.width / 2, r.top + r.height / 3), { text: c.name, cardId: c.id }); } }))) : toast('Všechny karty už na mapě jsou'); }),
       iconBtn('undo-2', 'Zpět (Ctrl+Z)', back),
       ...(n ? [h('i.sep'), ...Array.from({ length: COLORS }, (_, i) => h('button.sw', { type: 'button', data: { c: i }, 'aria-label': `Barva ${i + 1}`, 'aria-pressed': String((n.color || 0) === i), onclick: () => { n.color = i; save(); draw(); } })),
-        iconBtn('pencil', 'Upravit text (Enter)', () => editNode(n.id)), iconBtn('link', 'Propojit s jinou kartičkou', () => { linkFrom = n.id; draw(); }), iconBtn('trash-2', 'Smazat (Delete)', remove)] : []),
+        iconBtn('git-branch', 'Navázat nápad (Tab)', () => { const c = addAt(free(n)); connect(n.id, c.id); lines(); }), iconBtn('pencil', 'Upravit text (Enter)', () => editNode(n.id)), iconBtn('link', 'Propojit s jinou kartičkou', () => { linkFrom = n.id; draw(); }), iconBtn('trash-2', 'Smazat (Delete)', remove)] : []),
       ...(e ? [h('i.sep'), btn('Popsat čáru', 'pencil', () => labelEdge(e)), iconBtn('trash-2', 'Smazat čáru (Delete)', remove)] : []));
     hint.textContent = linkFrom ? 'Klepni na kartičku, se kterou ji chceš propojit.' : m.nodes.length ? '' : 'Dvojklikem kamkoli na plochu přidáš první nápad.';
   }
 
   /* ---------- úpravy ---------- */
   function addAt(p, extra = {}) { const n = { id: uid(), x: Math.round(p.x), y: Math.round(p.y), text: '', color: 0, ...extra }; m.nodes.push(n); sel = n.id; if (extra.text) save(); draw(); if (!n.text) editNode(n.id); return n; }
+  /** Volné místo vedle kartičky pro navázaný nápad. */
+  function free(n) { for (let r = 200; r < 900; r += 90) for (const g of [0, .6, -.6, 1.2, -1.2, 2.2, -2.2, Math.PI]) { const p = { x: n.x + Math.cos(g) * r * 1.15, y: n.y + Math.sin(g) * r * .7 }; if (!m.nodes.some(o => Math.abs(o.x - p.x) < 190 && Math.abs(o.y - p.y) < 70)) return p; } return { x: n.x + 200, y: n.y + 80 }; }
   function connect(a, z) { if (a === z || m.edges.some(e => (e.a === a && e.b === z) || (e.a === z && e.b === a))) return; m.edges.push({ id: uid(), a, b: z, label: '' }); }
   async function labelEdge(e) { const v = await promptBox('Popis čáry', e.label, 'Uložit', 'například: miluje, dluží, zradí'); if (v !== undefined) { e.label = v; save(); draw(); } }
   function remove() {
@@ -144,6 +161,7 @@ export default function mindmap(root, b, _, refresh) {
     const n = node(sel), step = e.shiftKey ? 40 : 10, d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
     if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); remove(); }
     else if (e.key === 'Enter' && n) { e.preventDefault(); linkFrom ? (connect(linkFrom, n.id), linkFrom = null, save(), draw()) : editNode(n.id); }
+    else if (e.key === 'Tab' && n && !e.shiftKey) { e.preventDefault(); const c = addAt(free(n)); connect(n.id, c.id); lines(); }
     else if (e.key === 'Escape') { e.preventDefault(); linkFrom = null; sel = null; draw(); }
     else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); back(); }
     else if (d) { e.preventDefault(); if (n) { n.x += d[0]; n.y += d[1]; save(); draw(); } else { view.x -= d[0]; view.y -= d[1]; apply(); } }

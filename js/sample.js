@@ -71,13 +71,14 @@ export function seed() {
   const rak = card('misto', 'Rákosná', ['vesnice', 'řeka'], 'Vesnice u přívozu, kde se o obrácené řece mluví jen v zimě.', { popis: 'Dvacet domů, hospoda, jez a molo. Nejbližší most je půl dne cesty.', atmosfera: 'Mlha, dřevěný kouř, zvuk vody ze všech stran.', historie: 'Mlýn vyhořel před osmnácti lety a nikdo ho neobnovil.' });
   card('predmet', 'Otcovy hodinky', ['klíčový předmět'], 'Kapesní hodinky s vyrytým jménem Krupka. V noc obratu jdou pozpátku.', { popis: 'Stříbrné, prasklé sklíčko, řetízek z rybářského vlasce.', vyznam: 'Důkaz, že se otec s Krupkou znal.' });
 
+  joh.links = [{ to: mat.id, label: 'veze ho proti proudu a nevěří mu' }]; put('cards', joh);
   b.events = [
     { id: uid(), date: 'Před 18 lety', title: 'Požár mlýna', text: 'Mlýn v Rákosné shoří. Mlynářův syn tvrdí, že viděl na řece ženu s lampou.', cards: [rak.id] },
     { id: uid(), date: 'Loni, 11. listopadu', title: 'Otec zmizí na řece', text: 'Loď se vrátí sama, uvázaná, s vesly složenými na dně.', cards: [joh.id, rak.id] },
     { id: uid(), date: 'Noc obratu', title: 'Johana převáží Matyáše', text: 'Řeka se obrátí a Johana poprvé vyplouvá proti proudu.', cards: [joh.id, mat.id] },
   ];
-  const n = (x, y, text, color, cardId) => { const o = { id: uid(), x, y, text, color, cardId }; b.map.nodes.push(o); return o.id; };
-  const e = (a, z, label = '') => b.map.edges.push({ id: uid(), a, b: z, label });
+  const n = (x, y, text, color, cardId) => { const o = { id: uid(), x, y, text, color, cardId }; b.maps[0].nodes.push(o); return o.id; };
+  const e = (a, z, label = '') => b.maps[0].edges.push({ id: uid(), a, b: z, label });
   const c = n(0, 0, 'Řeka jednou za rok teče pozpátku', 1), j = n(-290, -130, 'Johana Vrbová', 0, joh.id), m = n(290, -130, 'Matyáš Krupka', 0, mat.id);
   const o = n(0, -250, 'Kde je otec?', 2), d = n(290, 130, 'Kdo platí za změněnou minulost?', 3), l = n(-290, 130, 'Žena s lampou u mlýna = Johana?', 3);
   e(c, j); e(c, m); e(j, o, 'hledá'); e(m, o, 'ví víc'); e(c, d); e(c, l); e(l, j);

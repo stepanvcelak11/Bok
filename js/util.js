@@ -70,6 +70,12 @@ export function plain(node) {
 }
 export const parse = html => new DOMParser().parseFromString(`<body>${html || ''}</body>`, 'text/html').body;
 export const htmlText = html => plain(parse(html)).trim();
+const texts = new WeakMap();
+/** Text scény nebo příběhu; převod se opakuje jen když se HTML změnilo. */
+export function textOf(o) {
+  const c = texts.get(o); if (c && c.html === o.html) return c.text;
+  const text = htmlText(o.html); texts.set(o, { html: o.html, text }); return text;
+}
 
 const KEEP = { P: 'p', DIV: 'p', PRE: 'p', SECTION: 'p', ARTICLE: 'p', TR: 'p', H1: 'h2', H2: 'h2', H3: 'h3', H4: 'h3', H5: 'h3', H6: 'h3', UL: 'ul', OL: 'ol', LI: 'li', BLOCKQUOTE: 'blockquote', B: 'strong', STRONG: 'strong', I: 'em', EM: 'em', BR: 'br' };
 const DROP = /^(SCRIPT|STYLE|TEMPLATE|IFRAME|OBJECT|HEAD|META|LINK|TITLE|SVG|MATH|NOSCRIPT)$/i;

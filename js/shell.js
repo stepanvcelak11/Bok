@@ -2,7 +2,7 @@
 import { h, icon, fold } from './util.js';
 import { all, settings, setSetting, status, events, flush } from './store.js';
 import { bookTouched, searchAll } from './model.js';
-import { iconBtn, dialog, toast } from './ui.js';
+import { btn, iconBtn, dialog, toast } from './ui.js';
 import * as amb from './ambient.js';
 
 let router = null, own = 0;
@@ -23,7 +23,7 @@ export function applyTheme() {
   const s = settings(), root = document.documentElement;
   const mode = s.theme !== 'system' ? s.theme : hostTheme || (dark.matches ? 'dark' : 'light');
   root.dataset.mode = mode;
-  root.dataset.font = s.font; root.dataset.width = s.width;
+  root.dataset.font = s.font; root.dataset.width = s.width; root.dataset.accent = s.accent || 'inkoust'; root.dataset.paper = s.paper || 'bily'; root.dataset.justify = s.justify ? '1' : '';
   root.style.setProperty('--prose-size', s.size + 'px');
   document.querySelector('meta[name=theme-color]').content = mode === 'dark' ? '#1b1c21' : '#f5f5f3';
   try { localStorage['pismak:theme'] = s.theme; } catch {}
@@ -34,17 +34,19 @@ events.addEventListener('settings', applyTheme);
 /* ---------- postranní panel ---------- */
 export const NAV = [
   ['nastenka', 'Nástěnka', 'layout-dashboard'], ['knihy', 'Knihy', 'book-open'], ['posilovna', 'Posilovna', 'dumbbell'],
-  ['pribehy', 'Příběhy', 'file-text'], ['napady', 'Trezor nápadů', 'lightbulb'], ['nastaveni', 'Nastavení', 'settings'],
+  ['pribehy', 'Příběhy', 'file-text'], ['napady', 'Trezor nápadů', 'lightbulb'], ['statistiky', 'Statistiky', 'chart-column'], ['nastaveni', 'Nastavení', 'settings'],
 ];
 export function drawSidebar(route) {
   const books = all('books').sort((a, b) => bookTouched(b) - bookTouched(a)).slice(0, 5);
-  const cur = { kniha: 'knihy', pribeh: 'pribehy' }[route[0]] || route[0];
+  const cur = { kniha: 'knihy', cteni: 'knihy', pribeh: 'pribehy', kos: 'nastaveni', pruvodce: 'posilovna', cesta: 'posilovna' }[route[0]] || route[0];
   $('nav').replaceChildren(
     h('button.search-btn', { type: 'button', onclick: palette }, icon('search', 16), h('span', 'Hledat'), h('kbd', /Mac|iP/.test(navigator.platform) ? '⌘K' : 'Ctrl K')),
     ...NAV.flatMap(([id, t, ic]) => [
-      h('a', { href: '#' + id, 'aria-current': cur === id ? 'page' : null }, icon(ic), t),
+      h('a', { href: '#' + id, data: { nav: id }, title: t, 'aria-current': cur === id ? 'page' : null }, icon(ic), h('span', t)),
       id === 'knihy' && books.length ? h('div.nav-books', books.map(b => h('a', { href: `#kniha-${b.id}-editor`, 'aria-current': route[1] === b.id ? 'true' : null }, h('i', { style: { background: b.color } }), h('span', b.title)))) : '',
     ]));
+  $('tabbar').replaceChildren(...[['nastenka', 'Nástěnka', 'layout-dashboard'], ['knihy', 'Knihy', 'book-open'], ['posilovna', 'Posilovna', 'dumbbell'], ['napady', 'Nápady', 'lightbulb']].map(([id, t, ic]) => h('a', { href: '#' + id, 'aria-current': cur === id ? 'page' : null }, icon(ic, 21), t)),
+    h('button', { type: 'button', 'aria-current': ['pribehy', 'statistiky', 'nastaveni'].includes(cur) ? 'page' : null, onclick: () => toggleSidebar(true) }, icon('menu', 21), 'Více'));
 }
 export function toggleSidebar(on) {
   if (mobile.matches) document.body.classList.toggle('drawer', on);
@@ -80,7 +82,7 @@ events.addEventListener('status', () => {
 
 /* ---------- režim soustředění ---------- */
 export function focusMode(on = !document.body.classList.contains('focus')) {
-  document.body.classList.toggle('focus', on);
+  document.body.classList.toggle('focus', on); document.body.classList.remove('show-tree', 'show-insp');
   if (on) { document.documentElement.requestFullscreen?.().catch(() => {}); toast('Režim soustředění. Ukončíš ho klávesou Esc.'); }
   else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
 }
@@ -95,12 +97,39 @@ export function mountPlayer() {
       h('div.play-row',
         iconBtn(amb.isPlaying ? 'pause' : 'play', amb.isPlaying ? 'Pozastavit zvuky' : 'Přehrát zvuky', amb.playPause, 'play'),
         h('span.now', names.join(' + ') || 'Atmosféra'),
-        h('input', { type: 'range', min: 0, max: 1, step: .02, value: settings().volume, 'aria-label': 'Hlasitost', title: 'Hlasitost', oninput: e => amb.setVolume(+e.target.value) })));
+        h('input', { type: 'range', min: 0, max: 1, step: .02, value: settings().volume, 'aria-label': 'Hlasitost', title: 'Hlasitost', oninput: e => amb.setVolume(+e.target.value) }), iconBtn('sliders-horizontal', 'Mixér zvuků', mixer, 'mix')));
     $('focus-sound').replaceChildren(icon(amb.isPlaying ? 'pause' : 'volume-2'));
   };
   amb.changed.addEventListener('change', draw); draw();
-  $('focus-sound').onclick = amb.playPause;
+  $('focus-sound').onclick = mixer;
   $('focus-exit').onclick = () => focusMode(false);
+}
+
+export function mixer() {
+  document.body.classList.remove('drawer');
+  dialog('Atmosféra', () => {
+    const box = h('div'), draw = () => box.replaceChildren(
+      h('div.mix-list', amb.SOUNDS.map(s => { const on = amb.active.has(s.key); return h('div', { class: on ? 'on' : '' }, h('button', { type: 'button', 'aria-pressed': String(on), onclick: () => amb.toggleSound(s.key) }, icon(s.icon, 20), s.label), h('input', { type: 'range', min: 0, max: 1, step: .02, value: amb.level(s.key), disabled: !on, 'aria-label': `Hlasitost: ${s.label}`, oninput: e => amb.setLevel(s.key, +e.target.value) })); })),
+      h('label.set', h('span', 'Celková hlasitost'), h('input', { type: 'range', min: 0, max: 1, step: .02, value: settings().volume, oninput: e => amb.setVolume(+e.target.value) })),
+      h('label.set', h('span', 'Vypnout za'), h('select', { value: '0', onchange: e => amb.setSleep(+e.target.value) }, [[0, amb.sleepAt ? 'Zrušit časovač' : 'Nevypínat'], [15, '15 minut'], [30, '30 minut'], [60, 'hodinu']].map(([v, t]) => h('option', { value: String(v) }, t)), amb.sleepAt ? h('option', { value: 'x', selected: true, disabled: true }, `Zbývá ${Math.ceil((amb.sleepAt - Date.now()) / 6e4)} min`) : '')),
+      h('div.dlg-foot', btn(amb.isPlaying ? 'Pozastavit' : 'Přehrát', amb.isPlaying ? 'pause' : 'play', amb.playPause, 'primary')));
+    amb.changed.addEventListener('change', () => box.isConnected && draw()); draw();
+    return box;
+  });
+}
+
+/* ---------- klávesnice na dotyku: výška podle viditelné plochy ---------- */
+export function watchKeyboard() {
+  const v = self.visualViewport; if (!v || !matchMedia('(pointer: coarse)').matches) return;
+  let full = v.height, w = v.width;
+  const fit = () => {
+    if (v.width !== w) { w = v.width; full = v.height; } full = Math.max(full, v.height);
+    const kb = v.scale === 1 && full - v.height > 140;
+    document.body.classList.toggle('kb', kb);
+    document.documentElement.style.setProperty('--vh', kb ? v.height + 'px' : '100%');
+    if (kb) scrollTo(0, 0);
+  };
+  v.addEventListener('resize', fit); v.addEventListener('scroll', () => document.body.classList.contains('kb') && scrollTo(0, 0));
 }
 
 /* ---------- hledání (Ctrl+K) ---------- */

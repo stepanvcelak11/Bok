@@ -256,10 +256,30 @@ export const LIMITS = [
   'Napiš to jako dopis',
 ];
 
+const pickN = (a, n) => { const c = [...a], o = []; while (o.length < n) o.push(c.splice(Math.floor(Math.random() * c.length), 1)[0]); return o; };
+const NOUNS = ['klíč', 'mlha', 'housle', 'slepice', 'výtah', 'jizva', 'pomeranč', 'maják', 'účtenka', 'kabát', 'studna', 'telegram', 'vosk', 'most', 'sýkora', 'zub', 'kompas', 'prádlo', 'komín', 'sůl', 'zrcadlo', 'autobus', 'náušnice', 'led', 'kniha', 'popel', 'kolotoč', 'lžíce', 'provaz', 'svíčka'];
+const FIRST = ['Když se probudila, chyběly v domě všechny dveře.', 'Dopis přišel o třicet let později.', 'Nikdo z nás nechtěl být ten, kdo to řekne nahlas.', 'Děda vždycky tvrdil, že moře umí lhát.', 'Ve výtahu bylo pět lidí, ale jen čtyři stíny.', 'Poslední vlak odjel přesně na čas a beze mě.', 'Marta si koupila rakev ve slevě.', 'Toho rána přestali ptáci zpívat uprostřed písně.', 'Byl to dobrý plán, dokud někdo nepřinesl kozu.', 'Podepsal to, aniž by si všiml data.'];
+/** Krátké rozcvičky. make() doplní proměnlivou část zadání. */
+export const WARMUPS = [
+  { name: 'Tři slova', minutes: 5, about: 'Spoj tři náhodná slova do jednoho příběhu.', make: () => `Použij všechna tři slova: ${pickN(NOUNS, 3).join(', ')}.` },
+  { name: 'První věta', minutes: 10, about: 'Začátek máš hotový, pokračuj.', make: () => `Začni větou: „${pickN(FIRST, 1)[0]}“` },
+  { name: 'Pět smyslů', minutes: 5, about: 'Popiš místo, aniž bys ho pojmenoval.', make: () => `${pickN(['Nádražní čekárna', 'Kuchyně po oslavě', 'Les po dešti', 'Školní tělocvična', 'Noční nemocnice', 'Půda starého domu'], 1)[0]}. Zrak smíš použít jen jednou.` },
+  { name: 'Jen dialog', minutes: 10, about: 'Dva hlasy, žádný vypravěč.', make: () => pickN(['Rozcházejí se, ale ani jeden to neřekne.', 'Jeden z nich ví, že je ten druhý odposloucháván.', 'Dohadují se o skříni, jde o něco jiného.', 'Zloděj a majitel bytu čekají na výtah.'], 1)[0] },
+  { name: 'Volné psaní', minutes: 5, about: 'Piš bez zastavení cokoli, co tě napadne.', make: () => 'Nezastavuj se. Když nevíš, piš „nevím“, dokud nepřijde další věta.', forward: true },
+  { name: 'Pohled věci', minutes: 5, about: 'Vypravěčem je předmět.', make: () => `Vypráví ${pickN(['deštník zapomenutý v tramvaji', 'budík před zkouškou', 'lavička v parku', 'poslední sirka v krabičce', 'svatební prsten v zastavárně'], 1)[0]}.` },
+  { name: 'Výslech postavy', minutes: 10, about: 'Zeptej se své postavy na to, co tají.', make: () => `Odpověz jejím hlasem: ${pickN(['Za co ses naposledy styděla?', 'Komu dlužíš omluvu?', 'Co máš v kapse a proč?', 'Čeho by ses nevzdala ani za život?'], 1)[0]}` },
+  { name: 'Přepiš to', minutes: 10, about: 'Jedna událost, dva pohledy.', make: () => `${pickN(['Rozbitá váza', 'Zmeškaný autobus', 'Rodinná večeře', 'Srážka dvou kol'], 1)[0]}. Nejdřív očima viníka, potom očima svědka.` },
+];
+/** Výzva dne: pro stejné datum vyjde vždy stejná. */
+export function daily(day) {
+  let n = [...day].reduce((x, c) => (x * 33 + c.charCodeAt(0)) >>> 0, 5381); const at = a => { n = (Math.imul(n, 1664525) + 1013904223) >>> 0; return a[Math.floor(n / 4294967296 * a.length)]; };
+  return { name: 'Výzva dne', genre: 'Mix', items: SLOTS.map(s => ({ key: s.key, label: s.label, text: at(Object.values(PROMPTS[s.key]).flat()) })), limit: at(LIMITS) };
+}
+
 export const promptCount = () => SLOTS.reduce((n, s) => n + Object.values(PROMPTS[s.key]).flat().length, 0);
 
 /** Vylosuje text pro daný prvek; genre 'Mix' losuje ze všech žánrů, avoid = co neopakovat. */
-export function draw(slot, genre, avoid) {
-  const pool = (genre === 'Mix' ? Object.values(PROMPTS[slot]).flat() : PROMPTS[slot][genre]).filter(t => t !== avoid);
+export function draw(slot, genre, avoid, own = []) {
+  const pool = [...(genre === 'Mix' ? Object.values(PROMPTS[slot]).flat() : PROMPTS[slot][genre]), ...own.filter(o => o.slot === slot && (genre === 'Mix' || o.genre === 'Mix' || o.genre === genre)).map(o => o.text)].filter(t => t !== avoid);
   return pool[Math.floor(Math.random() * pool.length)];
 }

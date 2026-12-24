@@ -2,6 +2,7 @@
 import { h, icon, countWords, plain, sanitize, textToHtml, debounce } from './util.js';
 import { settings, onBeforeFlush } from './store.js';
 import { credit } from './model.js';
+import { ranges } from './views/find.js';
 
 const cmd = (c, v) => document.execCommand(c, false, v);
 
@@ -27,6 +28,13 @@ export function createEditor({ html, placeholder, label = 'Text', onChange, forw
     onChange({ html: el.textContent.trim() ? el.innerHTML : '', words, text });
   };
   const later = debounce(commit, 150);
+  /** Označí n-tý nález a posune se k němu. */
+  const reveal = (re, n) => {
+    const list = ranges(el, re), r = list[n] || list[0]; if (!r) return;
+    if (self.Highlight && CSS.highlights) { CSS.highlights.set('nalez', new Highlight(...list)); setTimeout(() => CSS.highlights.delete('nalez'), 6000); }
+    const s = getSelection(); el.focus({ preventScroll: true }); s.removeAllRanges(); s.addRange(r);
+    const box = el.closest('.page-scroll'), a = r.getBoundingClientRect(), b = box.getBoundingClientRect(); box.scrollTop += a.top - b.top - b.height / 3;
+  };
   const change = foreign => { if (foreign) { later.flush(); pendingPaste = true; commit(); } else later(); mark(); };
 
   el.addEventListener('input', e => {
@@ -111,9 +119,11 @@ export function createEditor({ html, placeholder, label = 'Text', onChange, forw
     el, toolbar,
     get words() { return words; },
     get text() { return plain(el); },
-    set, focus(end = true) { el.focus({ preventScroll: !end }); if (end) { caretEnd(); center2(); } },
+    /** Vloží text jako nový odstavec na konec a nechá za ním kurzor. */
+    append(t) { el.focus(); caretEnd(); if (el.lastElementChild?.textContent.trim()) cmd('insertParagraph'); cmd('insertText', t); center2(); },
+    set, reveal, focus(end = true) { el.focus({ preventScroll: !end }); if (end) { caretEnd(); center2(); } },
     flush: () => later.flush(),
     destroy() { later.flush(); off(); document.removeEventListener('selectionchange', refresh); },
   };
-  function center2() { const box = el.closest('.page-scroll'); if (box) box.scrollTop = box.scrollHeight; }
+  function center2() { const box = el.closest('.page-scroll'); const last = el.lastElementChild; if (!box || !last) return; const a = last.getBoundingClientRect(), b = box.getBoundingClientRect(); box.scrollTop = Math.max(0, box.scrollTop + a.bottom - b.top - b.height * .65); }
 }

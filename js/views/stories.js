@@ -1,17 +1,19 @@
 // Krátké příběhy: seznam a editor sprintu s odpočtem.
 import { h, icon, num, wordsLabel, when, clock } from '../util.js';
 import { all, get, put, del } from '../store.js';
-import { storyToBook } from '../model.js';
+import { storyToBook, trashStory, restoreTrash } from '../model.js';
 import { btn, iconBtn, menu, toast, dialog } from '../ui.js';
 import { createEditor } from '../editor.js';
 import { setTop, go, focusMode, saveBadge } from '../shell.js';
 import { exportDialog } from '../export.js';
 import { chime } from '../ambient.js';
+import { sparkDialog } from './spark.js';
+import { REVISION, COURSE } from '../craft.js';
 import { textStyleMenu } from './settings.js';
 
 const name = s => s.title || s.prompt?.items?.[0]?.text || s.prompt?.text || 'Příběh bez názvu';
 function toBook(s) { const b = storyToBook(s); toast('Příběh je teď první kapitolou nové knihy'); go(`kniha-${b.id}-editor`); }
-function remove(s, after) { del('stories', s.id); after(); toast('Příběh je smazaný', { label: 'Vrátit', run: () => { put('stories', s); after(); } }); }
+function remove(s, after) { const id = trashStory(s); after(); toast('Příběh je v koši', { label: 'Vrátit', run: () => { restoreTrash(id); go('pribehy'); } }); }
 const options = (s, after) => [
   { label: 'Proměnit v knihu', icon: 'book-plus', run: () => toBook(s) }, { label: 'Exportovat', icon: 'download', run: () => exportDialog('story', s) }, null,
   { label: 'Smazat', icon: 'trash-2', danger: true, run: () => remove(s, after) }];
@@ -37,7 +39,7 @@ export function story(root, [id]) {
   const bank = () => { base = elapsed(); since = Date.now(); s.elapsed = Math.round(base); };
 
   const ed = createEditor({ html: s.html, label: 'Text příběhu', placeholder: live ? 'Piš. Neopravuj, jen piš…' : 'Pokračuj v příběhu…', forwardOnly: () => s.forward && live && !s.done,
-    onChange: ({ html, words }) => { s.html = html; s.words = words; put('stories', s); if (live && !running && !s.done && !paused) { run(true); if (innerWidth < 600) root.querySelector('.prompt')?.removeAttribute('open'); } meter(); } });
+    onChange: ({ html, words }) => { s.html = html; s.words = words; put('stories', s); if (live && !running && !s.done && !paused) { run(true); if (innerWidth < 821) root.querySelector('.prompt')?.removeAttribute('open'); } meter(); } });
   let paused = false;
   const time = h('b.time'), bar = h('i'), info = h('span'), counts = h('span.counts'), pauseB = iconBtn('play', 'Spustit čas', () => run(!running));
   function run(on) { if (on === running) return; if (on) { since = Date.now(); running = true; paused = false; tick = setInterval(second, 1000); } else { bank(); running = false; paused = true; clearInterval(tick); put('stories', s); } pauseB.replaceChildren(icon(on ? 'pause' : 'play')); pauseB.title = on ? 'Pozastavit čas' : 'Spustit čas'; pauseB.setAttribute('aria-label', pauseB.title); meter(); }
@@ -58,21 +60,32 @@ export function story(root, [id]) {
     dialog(ok ? 'Hotovo, cíl splněn' : 'Hotovo', close => [
       h('div.result', h('div', h('b', num(s.words)), 'slov'), h('div', h('b', clock(s.elapsed)), 'minut'), wpm > 0 && h('div', h('b', num(wpm)), 'slov za minutu')),
       h('label.field', 'Pojmenuj příběh', h('input', { value: s.title, placeholder: 'Název (nepovinné)', autofocus: true, oninput: e => { s.title = e.target.value.trim(); put('stories', s); } })),
+      s.course !== undefined && h('p.note', icon('check'), s.course < COURSE.length - 1 ? `Krok ${s.course + 1} je hotový. Další: ${COURSE[s.course + 1].name}.` : 'Celá cesta je za tebou.', h('button.link', { type: 'button', onclick: () => { close('cesta'); go('cesta'); } }, 'Zpět na cestu')),
       h('button.btn.primary.big.full', { type: 'button', onclick: () => { close('kniha'); toBook(s); } }, icon('book-plus', 20), 'Proměnit v knihu'),
       h('div.dlg-foot', btn('Exportovat', 'download', () => { close('export'); go('pribehy'); exportDialog('story', s); }), btn('Ještě upravit', 'pencil', () => { close('edit'); rerender(); }), btn('Další zadání', 'dumbbell', () => { close('dalsi'); go('posilovna'); }))]).then(v => { if (!v && location.hash.includes(id)) go('pribehy'); });
   }
   const rerender = () => { cleanup(); root.replaceChildren(); cleanup = story(root, [id]); };
 
+  /* kroky z průvodce */
+  const beats = h('div.beats'), drawBeats = () => {
+    const pl = s.plan; if (!pl) return; const i = Math.min(pl.at || 0, pl.beats.length - 1), b = pl.beats[i], sum = pl.beats.slice(0, i + 1).reduce((n, x) => n + x.words, 0), set = n => { pl.at = n; put('stories', s); drawBeats(); ed.focus(); };
+    beats.replaceChildren(h('div.beat-dots', pl.beats.map((x, k) => h('button', { type: 'button', title: x.title, 'aria-label': `Krok ${k + 1}: ${x.title}`, class: k < i ? 'done' : k === i ? 'cur' : '', style: { 'flex-grow': x.words }, onclick: () => set(k) }))),
+      h('div.beat-now', h('div', h('strong', `${i + 1}. ${b.title}`), h('p', b.hint), s.done ? '' : h('small', `Na konci tohoto kroku zhruba ${num(sum)} slov`)), i < pl.beats.length - 1 ? btn('Další krok', null, () => set(i + 1)) : s.done ? '' : btn('Dokončit', 'flag', finish)));
+  };
+  /* co s hotovým příběhem */
+  const review = () => dialog('Druhé čtení', () => { const ok = new Set(s.checks || []); return [h('p.muted', 'Nejlíp to jde s odstupem. Odškrtávej, jak chceš.'), REVISION.map((r, i) => h('label.check', h('input', { type: 'checkbox', checked: ok.has(i), onchange: e => { e.target.checked ? ok.add(i) : ok.delete(i); s.checks = [...ok]; put('stories', s); } }), h('span', r)))]; });
+
   setTop({ title: h('input.top-title', { value: s.title, placeholder: 'Příběh bez názvu', 'aria-label': 'Název příběhu', oninput: e => { s.title = e.target.value.trim(); put('stories', s); } }),
-    actions: [live ? btn('Dokončit', 'flag', finish, 'primary') : btn('Proměnit v knihu', 'book-plus', () => { ed.flush(); toBook(s); }, 'primary'), iconBtn('ellipsis', 'Další možnosti', e => { ed.flush(); menu(e.currentTarget, options(s, () => go('pribehy'))); })] });
+    actions: [s.done && iconBtn('list-checks', 'Druhé čtení', review), live ? btn('Dokončit', 'flag', finish, 'primary') : btn('Proměnit v knihu', 'book-plus', () => { ed.flush(); toBook(s); }, 'primary'), iconBtn('ellipsis', 'Další možnosti', e => { ed.flush(); menu(e.currentTarget, options(s, () => go('pribehy'))); })].filter(Boolean) });
   const p = s.prompt;
   root.append(h('div.sprint',
-    p && h('details.prompt', { open: true }, h('summary', icon('pin', 15), `Zadání${p.genre && p.genre !== 'Mix' ? `, ${p.genre}` : ''}`), h('div.prompt-items', (p.items || []).map(i => h('p', h('small', i.label), i.text)), p.text && h('p', p.text), p.limit && h('p.lim', h('small', 'Závaží'), p.limit))),
+    p && h('details.prompt', { open: !s.plan || innerWidth > 820 }, h('summary', icon('pin', 15), p.name || `Zadání${p.genre && p.genre !== 'Mix' ? `, ${p.genre}` : ''}`), h('div.prompt-items', (p.items || []).map(i => h('p', h('small', i.label), i.text)), p.text && h('p', p.text), p.limit && h('p.lim', h('small', 'Závaží'), p.limit))),
+    s.plan && beats,
     live && h('div.meter', time, info, h('div.bar', { role: 'progressbar', 'aria-label': 'Postup sprintu' }, bar), pauseB),
-    h('div.ed-bar', ed.toolbar, h('div.ed-bar-end', iconBtn('type', 'Vzhled textu', textStyleMenu), iconBtn('maximize-2', 'Režim soustředění (F9)', () => { focusMode(true); ed.focus(false); }))),
+    h('div.ed-bar', ed.toolbar, h('div.ed-bar-end', iconBtn('life-buoy', 'Nevím, jak dál', () => sparkDialog(t => ed.append(t))), iconBtn('type', 'Vzhled textu', textStyleMenu), iconBtn('maximize-2', 'Režim soustředění (F9)', () => { focusMode(true); ed.focus(false); }))),
     h('div.page-scroll', { onclick: e => { if (e.target === e.currentTarget) ed.focus(); } }, h('div.page', ed.el)),
     h('div.status', counts, saveBadge())));
-  meter(); ed.focus();
-  let cleanup = () => { clearInterval(tick); if (running) { bank(); running = false; } ed.destroy(); if (get('stories', id)) { if (live && !s.words && !s.done && !location.hash.includes(id)) del('stories', id); else if (live && !s.done) put('stories', s); } root.classList.remove('fill'); };
+  meter(); drawBeats(); ed.focus();
+  let cleanup = () => { clearInterval(tick); if (running) { bank(); running = false; } ed.destroy(); if (get('stories', id)) { if (live && s.words <= (s.lead || 0) && !s.done && !s.plan && !location.hash.includes(id)) del('stories', id); else if (live && !s.done) put('stories', s); } root.classList.remove('fill'); };
   return () => cleanup();
 }

@@ -6,6 +6,7 @@ import { setTop, go } from '../shell.js';
 import { bookCover, createBook } from './books.js';
 import { storyRow } from './stories.js';
 import { ideaForm, ideaRow } from './ideas.js';
+import { scenery } from '../scenery.js';
 import { backup } from '../export.js';
 
 /** Poslední rozepsané místo: scéna knihy nebo příběh. */
@@ -23,10 +24,11 @@ export default function dashboard(root, _, refresh) {
   const last = lastPlace(), today = wordsOn(new Date()), g = goal(), pct = Math.min(100, today / g * 100), st = streak();
   const sentence = last && lastSentence(htmlText(last.html));
 
-  const hero = h('section.hero',
+  const part = hour < 5 || hour >= 21 ? 'noc' : hour < 9 ? 'rano' : hour < 17 ? 'den' : 'vecer';
+  const hero = h('section.hero', { data: { t: part } }, scenery(part),
     h('div.resume',
-      last ? [h('p.where', `${last.where}, ${last.title}`), h('blockquote', sentence || 'Prázdná stránka čeká', h('i.caret')), h('div.row', btn('Pokračovat v psaní', 'feather', () => go(last.hash), 'light'))]
-        : [h('blockquote', 'Tady se jednou objeví tvoje poslední věta', h('i.caret')), h('div.row', btn('Založit knihu', 'book-plus', createBook, 'light'), btn('Rozcvičit se', 'dumbbell', () => go('posilovna'), 'ghost'))]),
+      last ? [h('p.where', `${last.where}, ${last.title}`), h('blockquote', sentence || 'Prázdná stránka čeká', h('i.caret')), h('div.row', btn('Pokračovat v psaní', 'feather', () => go(last.hash), 'light'), btn('Začít něco nového', 'sparkles', () => go('posilovna'), 'ghost'))]
+        : [h('blockquote', 'Tady se jednou objeví tvoje poslední věta', h('i.caret')), h('div.row', btn('Založit knihu', 'book-plus', createBook, 'light'), btn('Postavit povídku', 'sparkles', () => go('pruvodce'), 'ghost'))]),
     h('div.today',
       h('p', 'Dnes'), h('p.big', num(today), h('small', ` z ${wordsLabel(g).replace('slovo', 'slova').replace('slovaa', 'slova')}`)),
       h('div.bar', { role: 'progressbar', 'aria-valuenow': Math.round(pct), 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-label': 'Denní cíl' }, h('i', { style: { width: pct + '%' } })),
@@ -39,7 +41,7 @@ export default function dashboard(root, _, refresh) {
   const stats = h('section.stats',
     h('div', h('b', num(st)), h('span', plural(st, 'den v řadě', 'dny v řadě', 'dní v řadě')), h('small', !st ? 'Napiš dnes aspoň slovo a série začne.' : wordsOn(now) ? 'Dnešek už se počítá.' : 'Dnes ještě nic, série čeká.')),
     h('div', h('b', num(totalWords())), h('span', 'slov celkem'), h('small', `${num(all('books').length)} ${plural(all('books').length, 'kniha', 'knihy', 'knih')}, ${num(all('stories').length)} ${plural(all('stories').length, 'příběh', 'příběhy', 'příběhů')}`)),
-    h('div.heat', h('div.grid', { role: 'img', 'aria-label': 'Aktivita za posledních pět týdnů' }, cells), h('small', 'Posledních pět týdnů, tmavší = víc slov')));
+    h('a.heat', { href: '#statistiky', title: 'Otevřít statistiky' }, h('div.grid', { role: 'img', 'aria-label': 'Aktivita za posledních pět týdnů' }, cells), h('small', 'Posledních pět týdnů, výraznější = víc slov')));
 
   const books = all('books').sort((a, b) => bookTouched(b) - bookTouched(a)), stories = all('stories').sort((a, b) => b.updatedAt - a.updatedAt);
   const ideas = all('ideas').sort((a, b) => b.createdAt - a.createdAt);

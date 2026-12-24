@@ -42,7 +42,11 @@ js/model.js           knihy, scény, statistiky, hledání
 js/editor.js          textový editor
 js/prompts.js         databáze zadání, stačí připsat řádek
 js/ambient.js         syntéza zvuků
-js/export.js          txt, md, PDF
+js/export.js          txt, md, PDF, Word, e-kniha
+js/office.js          zápis .docx a .epub, načtení .docx, .md, .txt
+js/craft.js           otázky průvodce, stavby povídek, lekce, dílna nápadů
+js/analysis.js        rozbor rukopisu
+js/scenery.js         krajina na nástěnce
 js/sample.js          ukázková data
 js/views/             jedna sekce = jeden soubor
 ```
@@ -50,6 +54,17 @@ js/views/             jedna sekce = jeden soubor
 Nová sekce: přidej soubor do `js/views/`, zapiš ho do `ROUTES` v `js/app.js` a do `NAV` v `js/shell.js`.
 
 **Po každé úpravě spusť `npm run sw`.** Přepočítá verzi v `sw.js`, bez toho by nainstalovaná aplikace zůstala u staré verze.
+
+## Tvorba krátkých příběhů
+
+- **Průvodce povídkou** (`#pruvodce`): šest otázek, stavba, první věta a psaní po krocích.
+- **Cesta** (`#cesta`): deset lekcí s cvičením.
+- **Posilovna**: generátor zadání, dílna nápadů, rozcvičky a výzva dne.
+- **Nevím, jak dál**: záchranný kruh v liště editoru.
+
+Texty se dají rozšiřovat v `js/craft.js` a `js/prompts.js`, stačí připsat řádek.
+
+## Testy
 
 `npm test` projde hlavní funkce v prohlížeči (potřebuje Playwright).
 

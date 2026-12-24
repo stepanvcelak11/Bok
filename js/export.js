@@ -1,5 +1,6 @@
 // Export knih a příběhů (.txt, .md, tisk/PDF) a záloha celé aplikace.
 import { h, parse, sanitize, dayKey, fold, plain } from './util.js';
+import { toDocx, toEpub } from './office.js';
 import { get, exportAll, setSetting, settings } from './store.js';
 import { dialog, btn, toast } from './ui.js';
 
@@ -37,7 +38,7 @@ export const toTxt = html => [...parse(sanitize(html)).children].map(b =>
 function documentOf(kind, o) {
   const author = settings().author;
   return kind === 'book'
-    ? { title: o.title, subtitle: o.subtitle, author, parts: o.chapters.map(c => ({ title: c.title, scenes: c.scenes.map(id => get('scenes', id)?.html).filter(Boolean) })) }
+    ? { title: o.title, subtitle: o.subtitle, author, cover: o.cover, parts: o.chapters.map(c => ({ title: c.title, scenes: c.scenes.map(id => get('scenes', id)?.html).filter(Boolean) })) }
     : { title: o.title || 'Příběh bez názvu', author, parts: [{ title: '', scenes: [o.html] }] };
 }
 export function compile(kind, o, fmt) {
@@ -52,7 +53,7 @@ const slug = s => fold(s).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || '
 const inClaude = () => typeof window.claude?.use === 'function';
 
 export async function save(filename, text, type) {
-  const blob = new Blob([text], { type: type + ';charset=utf-8' });
+  const blob = text instanceof Blob ? new Blob([text], { type }) : new Blob([text], { type: type + ';charset=utf-8' });
   if (inClaude()) { // náhled aplikace v Claude: stahování jde přes jeho rozhraní
     const d = await window.claude.use('downloads');
     if (!d) { toast('Stahování tu není dostupné, použij „Kopírovat text“.'); return false; }
@@ -82,10 +83,15 @@ export function exportDialog(kind, o) {
   dialog(kind === 'book' ? `Export knihy ${o.title}` : 'Export příběhu', close => {
     const file = slug(o.title || 'pribeh');
     const card = (t, sub, run) => h('button.choice', { type: 'button', onclick: run }, h('strong', t), h('span', sub));
-    const saveAs = async (f, mime) => { if (await save(`${file}.${f}`, compile(kind, o, f), mime)) toast(`Uloženo jako ${file}.${f}`); close(); };
+    const saveAs = async (f, mime) => {
+      const d = documentOf(kind, o), data = f === 'docx' ? toDocx(d) : f === 'epub' ? toEpub(d) : compile(kind, o, f);
+      if (await save(`${file}.${f}`, data, mime)) toast(`Uloženo jako ${file}.${f}`); close();
+    };
     return [
       h('div.choices',
         card('PDF', inClaude() ? 'V tomto náhledu nejde tisknout, funguje v nainstalované aplikaci' : 'Otevře tisk, zvol „Uložit jako PDF“', () => inClaude() ? toast('Tisk do PDF funguje až v nainstalované aplikaci.') : (close(), printDoc(kind, o))),
+        card('Word', 'Soubor .docx se styly pro redaktora nebo nakladatele', () => saveAs('docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document')),
+        card('E-kniha', 'Soubor .epub do čtečky, tabletu i telefonu', () => saveAs('epub', 'application/epub+zip')),
         card('Markdown', 'Soubor .md se zachovaným formátováním', () => saveAs('md', 'text/markdown')),
         card('Prostý text', 'Soubor .txt bez formátování', () => saveAs('txt', 'text/plain'))),
       h('label.field', 'Jméno autora na titulní straně', h('input', { value: settings().author, placeholder: 'Nepovinné', oninput: e => setSetting({ author: e.target.value.trim() }) })),
@@ -94,6 +100,14 @@ export function exportDialog(kind, o) {
   });
 }
 
+// Některé prohlížeče nesdílejí .json, pak záloha odejde jako .txt (obnovit jde obojí).
+const shareFile = text => ['application/json', 'text/plain'].map(type => new File([text], `pismak-zaloha-${dayKey()}.json${type === 'text/plain' ? '.txt' : ''}`, { type })).find(f => navigator.canShare?.({ files: [f] }));
+/** Předání zálohy jiné aplikaci (Disk, e-mail, AirDrop) na telefonu a tabletu. */
+export const canShare = () => { try { return !!shareFile('{}'); } catch { return false; } };
+export async function shareBackup() {
+  try { await navigator.share({ files: [shareFile(JSON.stringify(exportAll()))] }); setSetting({ lastBackup: Date.now() }); return true; }
+  catch (e) { if (e.name !== 'AbortError') toast('Sdílení se nepovedlo, zkus Stáhnout zálohu.'); }
+}
 export async function backup() {
   if (await save(`pismak-zaloha-${dayKey()}.json`, JSON.stringify(exportAll()), 'application/json')) { setSetting({ lastBackup: Date.now() }); toast('Záloha je uložená'); return true; }
 }

@@ -88,9 +88,9 @@ export function tagInput(tags, onchange, placeholder = 'Přidat štítek…') {
  * Řazení přetažením (myš i dotyk). Myší lze táhnout celý řádek, prstem jen za úchyt .grip.
  * onDrop(id taženého, id cíle, vložit před cíl?)
  */
-export function dragSort(list, { row, axis = 'y', onDrop, scroller = list }) {
+export function dragSort(list, { row, only = row, axis = 'y', onDrop, scroller = list }) {
   list.addEventListener('pointerdown', e => {
-    const src = e.target.closest(row), grip = e.target.closest('.grip');
+    const src = e.target.closest(only), grip = e.target.closest('.grip');
     if (!src || e.button || (e.pointerType !== 'mouse' && !grip) || (!grip && e.target.closest('button, input, textarea, a, [contenteditable]'))) return;
     const x0 = e.clientX, y0 = e.clientY;
     let on = false, target = null, before = false, x = x0, y = y0, raf = 0;
@@ -99,13 +99,19 @@ export function dragSort(list, { row, axis = 'y', onDrop, scroller = list }) {
       target = null; let best = Infinity;
       for (const r of list.querySelectorAll(row)) {
         if (r === src) continue;
-        const b = r.getBoundingClientRect(), mid = axis === 'y' ? b.top + b.height / 2 : b.left + b.width / 2, d = (axis === 'y' ? y : x) - mid;
+        const b = r.getBoundingClientRect();
+        if (axis === 'grid') { // nejbližší kartička v ploše, rozhoduje vodorovná polovina
+          const dx = Math.max(b.left - x, 0, x - b.right), dy = Math.max(b.top - y, 0, y - b.bottom), dd = Math.hypot(dx, dy * 3);
+          if (dd < best) { best = dd; target = r; before = x < b.left + b.width / 2; }
+          continue;
+        }
+        const mid = axis === 'y' ? b.top + b.height / 2 : b.left + b.width / 2, d = (axis === 'y' ? y : x) - mid;
         if (Math.abs(d) < best) { best = Math.abs(d); target = r; before = d < 0; }
       }
       target?.classList.add(before ? 'drop-before' : 'drop-after');
     };
     const tick = () => { // posouvání u okrajů
-      const b = scroller.getBoundingClientRect(), [p, a, z, k] = axis === 'y' ? [y, b.top, b.bottom, 'scrollTop'] : [x, b.left, b.right, 'scrollLeft'];
+      const b = scroller.getBoundingClientRect(), [p, a, z, k] = axis !== 'x' ? [y, b.top, b.bottom, 'scrollTop'] : [x, b.left, b.right, 'scrollLeft'];
       const v = p < a + 40 ? -8 : p > z - 40 ? 8 : 0;
       if (v) { scroller[k] += v; mark(); }
       raf = requestAnimationFrame(tick);
