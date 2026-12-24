@@ -1,6 +1,6 @@
 // Offline provoz: vše se při instalaci uloží a dál se čte z mezipaměti.
 // VERSION a FILES generuje „npm run sw“, neupravuj je ručně.
-const VERSION = 'c60e31bbe3';
+const VERSION = 'c77f33779e';
 const FILES = [
   './',
   'css/base.css',
@@ -48,6 +48,7 @@ const FILES = [
   'js/views/find.js',
   'js/views/guide.js',
   'js/views/gym.js',
+  'js/views/help.js',
   'js/views/ideas.js',
   'js/views/manuscript.js',
   'js/views/mindmap.js',
@@ -58,6 +59,7 @@ const FILES = [
   'js/views/reader.js',
   'js/views/settings.js',
   'js/views/spark.js',
+  'js/views/sprint.js',
   'js/views/stats.js',
   'js/views/stories.js',
   'js/views/timeline.js',

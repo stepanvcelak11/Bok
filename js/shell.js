@@ -34,7 +34,7 @@ events.addEventListener('settings', applyTheme);
 /* ---------- postranní panel ---------- */
 export const NAV = [
   ['nastenka', 'Nástěnka', 'layout-dashboard'], ['knihy', 'Knihy', 'book-open'], ['posilovna', 'Posilovna', 'dumbbell'],
-  ['pribehy', 'Příběhy', 'file-text'], ['napady', 'Trezor nápadů', 'lightbulb'], ['statistiky', 'Statistiky', 'chart-column'], ['nastaveni', 'Nastavení', 'settings'],
+  ['pribehy', 'Příběhy', 'file-text'], ['napady', 'Trezor nápadů', 'lightbulb'], ['statistiky', 'Statistiky', 'chart-column'], ['napoveda', 'Jak na to', 'circle-help'], ['nastaveni', 'Nastavení', 'settings'],
 ];
 export function drawSidebar(route) {
   const books = all('books').sort((a, b) => bookTouched(b) - bookTouched(a)).slice(0, 5);
@@ -46,7 +46,7 @@ export function drawSidebar(route) {
       id === 'knihy' && books.length ? h('div.nav-books', books.map(b => h('a', { href: `#kniha-${b.id}-editor`, 'aria-current': route[1] === b.id ? 'true' : null }, h('i', { style: { background: b.color } }), h('span', b.title)))) : '',
     ]));
   $('tabbar').replaceChildren(...[['nastenka', 'Nástěnka', 'layout-dashboard'], ['knihy', 'Knihy', 'book-open'], ['posilovna', 'Posilovna', 'dumbbell'], ['napady', 'Nápady', 'lightbulb']].map(([id, t, ic]) => h('a', { href: '#' + id, 'aria-current': cur === id ? 'page' : null }, icon(ic, 21), t)),
-    h('button', { type: 'button', 'aria-current': ['pribehy', 'statistiky', 'nastaveni'].includes(cur) ? 'page' : null, onclick: () => toggleSidebar(true) }, icon('menu', 21), 'Více'));
+    h('button', { type: 'button', 'aria-current': ['pribehy', 'statistiky', 'napoveda', 'nastaveni'].includes(cur) ? 'page' : null, onclick: () => toggleSidebar(true) }, icon('menu', 21), 'Více'));
 }
 export function toggleSidebar(on) {
   if (mobile.matches) document.body.classList.toggle('drawer', on);

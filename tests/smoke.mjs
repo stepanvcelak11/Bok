@@ -160,6 +160,14 @@ const groups = {
     await t.open(`kniha-${await t.bookId()}-editor`); await p.evaluate(() => { const e = document.querySelector('.prose'); e.innerHTML = '<p></p>'; const q = e.firstChild; q.append('Aby jsme  šli', ' domů , musíme', ' jít  hned . ', 'Bylo  to tak.'); const b = document.createElement('b'); b.textContent = ' Vyjímka  je tu.'; q.append(b); e.dispatchEvent(new InputEvent('input', { bubbles: true })); }); await p.waitForTimeout(300);
     await p.keyboard.press('F7'); await p.click('text=Opravit najednou'); assert.equal((await p.locator('.prose').innerText()).trim(), 'Abychom šli domů, musíme jít hned. Bylo to tak. Výjimka je tu.');
   },
+  async 'sprint, sbírka a nápověda'(p, t) {
+    const id = await t.bookId(); await t.open(`kniha-${id}-editor`); await p.click('[aria-label="Sprint na čas nebo slova"]'); await p.click('dialog >> text=Na počet slov'); await p.click('dialog >> text=100 slov'); await p.click('dialog >> text=Začít psát');
+    await p.waitForSelector('.meter.book-sprint >> text=0 z 100 slov'); await p.keyboard.press('Control+End'); await p.keyboard.type(' jedna dvě tři'); await p.waitForSelector('.meter.book-sprint >> text=3 z 100 slov');
+    await p.locator('.row.scene').first().click(); await p.waitForSelector('.meter.book-sprint >> text=3 z 100 slov'); await p.click('.prose'); await p.keyboard.press('Control+End'); await p.evaluate(() => document.execCommand('insertText', false, ' slovo'.repeat(98))); await p.waitForSelector('.toast >> text=Sprint splněn: 101 slov'); assert.equal(await p.locator('.meter.book-sprint').isVisible(), false);
+    await p.evaluate(async () => { const m = await import('./js/model.js'); m.newStory({ title: 'Druhá', html: '<p>Ahoj světe.</p>', words: 2 }); }); await t.open('pribehy'); const n = await p.locator('.scard').count(); await p.click('text=Sestavit sbírku'); const off = p.locator('.pick-list [aria-pressed=false]'); while (await off.count()) await off.first().click(); await p.fill('dialog input', 'Moje sbírka'); await p.click('dialog >> text=Sestavit >> nth=-1');
+    await p.waitForFunction(k => location.hash.endsWith('osnova') && document.querySelectorAll('.tree-list, .ol-ch, section').length >= 0 && document.body.innerText.includes('Druhá'), n); assert.equal(await p.evaluate(async () => (await import('./js/store.js')).all('books').find(b => b.title === 'Moje sbírka').chapters.length), n); await t.open('pribehy'); assert.equal(await p.locator('.scard').count(), n, 'příběhy zůstaly');
+    await t.open('napoveda'); const q = p.locator('.help details'); assert.ok(await q.count() > 12); await p.click('text=Nevím, o čem psát'); await p.click('text=Otevřít průvodce'); await p.waitForFunction(() => location.hash.startsWith('#pruvodce'));
+  },
   async 'bezpečí dat'(p, t) {
     const id = await t.bookId(); await t.open(`kniha-${id}-editor`); await p.click('.prose'); await p.keyboard.press('Control+End');
     // systém odpojí databázi za běhu

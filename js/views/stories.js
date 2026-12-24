@@ -1,7 +1,7 @@
 // Krátké příběhy: seznam a editor sprintu s odpočtem.
 import { h, icon, num, wordsLabel, when, clock, textOf } from '../util.js';
 import { all, get, put, del } from '../store.js';
-import { storyToBook, trashStory, restoreTrash, snapshot } from '../model.js';
+import { storyToBook, collection, trashStory, restoreTrash, snapshot } from '../model.js';
 import { btn, iconBtn, menu, toast, dialog } from '../ui.js';
 import { createEditor } from '../editor.js';
 import { mixer, setTop, go, focusMode, saveBadge } from '../shell.js';
@@ -32,9 +32,20 @@ function storyCard(s, refresh) {
     h('a', { href: `#pribeh-${s.id}` }, h('small.kind', s.course !== undefined ? 'Cesta' : s.plan ? 'Průvodce' : g || 'Sprint', s.done ? h('span', icon('check', 14), 'Hotovo') : h('span', 'Rozepsáno')), h('strong', name(s)), h('p', t.slice(0, 220) || 'Zatím prázdná stránka.'), part ? h('div.bar', h('i', { style: { width: part + '%' } })) : ''),
     h('footer', h('small', `${wordsLabel(s.words)}, ${when(s.updatedAt)}${s.bookId && get('books', s.bookId) ? ', proměněno v knihu' : ''}`), iconBtn('ellipsis', `Možnosti: ${name(s)}`, e => menu(e.currentTarget, options(s, refresh)))));
 }
+/** Výběr příběhů do knihy povídek; pořadí podle klepnutí. */
+function collect() {
+  const list = all('stories').filter(s => s.words).sort((a, b) => a.createdAt - b.createdAt), picked = list.filter(s => s.done);
+  return dialog('Sestavit sbírku', close => {
+    const title = h('input', { value: '', placeholder: 'Třeba Povídky z tramvaje', maxlength: 120, autofocus: true }), box = h('div.pick-list'), ok = btn('Sestavit', 'book-open', make, 'primary');
+    function make() { if (!picked.length) return; const b = collection(title.value.trim() || 'Sbírka povídek', picked.map(s => ({ title: name(s).slice(0, 80), html: s.html }))); close(); go(`kniha-${b.id}-osnova`); toast('Sbírka je hotová. Pořadí změníš přetažením.'); }
+    const draw = () => { ok.disabled = !picked.length; box.replaceChildren(...list.map(s => { const i = picked.indexOf(s); return h('button', { type: 'button', 'aria-pressed': String(i >= 0), onclick: () => { i >= 0 ? picked.splice(i, 1) : picked.push(s); draw(); } }, h('b', i >= 0 ? String(i + 1) : ''), h('span', name(s)), h('small', wordsLabel(s.words))); })); };
+    draw();
+    return [h('p.muted', 'Z vybraných příběhů vznikne nová kniha, každý bude jedna kapitola. Čísla ukazují pořadí. Původní příběhy zůstanou, jak jsou.'), h('label.field', 'Název sbírky', title), box, h('div.dlg-foot', btn('Zrušit', null, () => close()), ok)];
+  });
+}
 let show = 'vse';
 export function stories(root, _, refresh) {
-  setTop({ title: 'Příběhy', actions: [btn('Nový sprint', 'dumbbell', () => go('posilovna'), 'primary')] });
+  setTop({ title: 'Příběhy', actions: [all('stories').filter(s => s.words).length > 1 && btn('Sestavit sbírku', 'book-open', collect), btn('Nový sprint', 'dumbbell', () => go('posilovna'), 'primary')].filter(Boolean) });
   const list = all('stories').sort((a, b) => b.updatedAt - a.updatedAt);
   root.append(h('div.wrap', list.length ? [h('div.chips.filter', { role: 'group', 'aria-label': 'Zobrazit' }, [['vse', 'Všechny', () => true], ['rozepsane', 'Rozepsané', s => !s.done], ['hotove', 'Hotové', s => s.done]].map(([k, t, f]) => h('button', { type: 'button', 'aria-pressed': String(show === k), onclick: () => { show = k; refresh(); } }, t, h('small', num(list.filter(f).length))))), h('div.scards', list.filter(s => show === 'vse' || (show === 'hotove') === !!s.done).map(s => storyCard(s, refresh))), show !== 'vse' && !list.some(s => (show === 'hotove') === !!s.done) && h('p.muted', show === 'hotove' ? 'Zatím nic hotového. Dokončený příběh se objeví tady.' : 'Nic rozepsaného, všechno máš dopsané.')] : h('div.empty', h('p', 'Každý sprint z posilovny se uloží sem. Ten první může mít klidně jen deset minut.'), btn('Do posilovny', 'dumbbell', () => go('posilovna'), 'primary'))));
 }

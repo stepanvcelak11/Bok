@@ -84,6 +84,13 @@ export function storyToBook(st) {
   return b;
 }
 
+/** Sbírka: každý příběh je kapitola. Původní příběhy zůstávají beze změny. */
+export function collection(title, list) {
+  const b = newBook({ title, chapterTitle: list[0].title, sceneTitle: list[0].title, html: list[0].html });
+  list.slice(1).forEach(x => b.chapters.push({ id: uid(), title: x.title, scenes: [newScene(b.id, x.title, x.html).id] }));
+  return put('books', b);
+}
+
 /* ---------- verze scén ---------- */
 export function snapshot(scene, reason) {
   const list = snapshots(scene.id);

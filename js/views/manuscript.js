@@ -10,6 +10,7 @@ import { quickIdea } from './ideas.js';
 import { proofDialog } from './proof.js';
 import { versionsDialog, lossGuard, openVersion } from './versions.js';
 import { sparkDialog } from './spark.js';
+import { sprintDialog, sprintMeter, sprintWords } from './sprint.js';
 import { findDialog, takeFind, searchRe } from './find.js';
 import { analyze } from '../analysis.js';
 import { textStyleMenu } from './settings.js';
@@ -130,11 +131,11 @@ export default function manuscript(root, b, sub) {
     const s = scene, guard = lossGuard(s); openVersion(s);
     history.replaceState(null, '', `#kniha-${b.id}-editor-${s.id}`);
     let t = 0;
-    ed = createEditor({ html: s.html, label: `Text scény ${s.title}`, placeholder: 'Začni psát…', onChange: ({ html, words }) => { guard(html, words); s.html = html; s.words = words; put('scenes', s); if (s === scene) { sync(); clearTimeout(t); t = setTimeout(drawMentions, 900); } } });
+    ed = createEditor({ html: s.html, label: `Text scény ${s.title}`, placeholder: 'Začni psát…', onChange: ({ html, words }) => { guard(html, words); sprintWords(words - s.words); s.html = html; s.words = words; put('scenes', s); if (s === scene) { sync(); clearTimeout(t); t = setTimeout(drawMentions, 900); } } });
     const ids = order(), i = ids.indexOf(s.id), nav = (k, lab) => ids[k] ? h('button.link', { type: 'button', onclick: () => open(ids[k]) }, lab === 'prev' ? '← ' : '', get('scenes', ids[k]).title, lab === 'next' ? ' →' : '') : h('span');
-    center.replaceChildren(
+    center.replaceChildren(sprintMeter(),
       h('div.ed-bar', iconBtn('list', 'Obsah knihy', () => { document.body.classList.toggle('show-tree'); }, 'only-narrow'), iconBtn('headphones', 'Hudba a zvuky', mixer, 'snd'), ed.toolbar,
-        h('div.ed-bar-end', iconBtn('life-buoy', 'Nevím, jak dál', () => sparkDialog(t => ed.append(t))), iconBtn('lightbulb', 'Zapsat nápad bokem (Ctrl+J)', quickIdea), iconBtn('spell-check', 'Korektura (F7)', proof), iconBtn('replace', 'Najít a nahradit (Ctrl+H)', () => find()), iconBtn('type', 'Vzhled textu', textStyleMenu), iconBtn('history', 'Verze textu', versions), iconBtn('maximize-2', 'Režim soustředění (F9)', () => { focusMode(true); ed.focus(false); }), iconBtn('panel-right', 'Panel scény', toggleInsp))),
+        h('div.ed-bar-end', iconBtn('life-buoy', 'Nevím, jak dál', () => sparkDialog(t => ed.append(t))), iconBtn('lightbulb', 'Zapsat nápad bokem (Ctrl+J)', quickIdea), iconBtn('timer', 'Sprint na čas nebo slova', () => sprintDialog(() => ed.focus())), iconBtn('spell-check', 'Korektura (F7)', proof), iconBtn('replace', 'Najít a nahradit (Ctrl+H)', () => find()), iconBtn('type', 'Vzhled textu', textStyleMenu), iconBtn('history', 'Verze textu', versions), iconBtn('maximize-2', 'Režim soustředění (F9)', () => { focusMode(true); ed.focus(false); }), iconBtn('panel-right', 'Panel scény', toggleInsp))),
       h('div.page-scroll', { onclick: e => { if (e.target === e.currentTarget) ed.focus(); } }, h('div.page',
         h('p.crumb', chapterOf(s.id)?.title),
         h('input.scene-title', { value: s.title, 'aria-label': 'Název scény', oninput: e => { s.title = e.target.value.trim() || 'Bez názvu'; put('scenes', s); const n = tree.querySelector(`[data-id="${s.id}"] .name`); if (n) n.textContent = s.title; }, onkeydown: e => { if (e.key === 'Enter') { e.preventDefault(); ed.focus(false); } } }),

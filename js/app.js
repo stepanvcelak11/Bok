@@ -15,6 +15,7 @@ import { menu, btn } from './ui.js';
 import { backup } from './export.js';
 import reader from './views/reader.js';
 import stats from './views/stats.js';
+import help from './views/help.js';
 import trash from './views/trash.js';
 import { whatsNew } from './views/news.js';
 import { purgeTrash } from './model.js';
@@ -23,7 +24,7 @@ import course from './views/course.js';
 import settingsView from './views/settings.js';
 
 // Novou sekci přidáš tady a v NAV (js/shell.js).
-const ROUTES = { nastenka: dashboard, knihy: books, kniha: book, posilovna: gym, pribehy: stories, pribeh: story, napady: ideas, pruvodce: guide, cesta: course, cteni: reader, statistiky: stats, kos: trash, nastaveni: settingsView };
+const ROUTES = { nastenka: dashboard, knihy: books, kniha: book, posilovna: gym, pribehy: stories, pribeh: story, napady: ideas, pruvodce: guide, cesta: course, cteni: reader, statistiky: stats, kos: trash, napoveda: help, nastaveni: settingsView };
 const view = document.getElementById('view');
 let cleanup = null, turn = 0;
 
