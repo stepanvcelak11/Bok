@@ -4,7 +4,7 @@ import { all, get, put, del } from '../store.js';
 import { storyToBook, trashStory, restoreTrash } from '../model.js';
 import { btn, iconBtn, menu, toast, dialog } from '../ui.js';
 import { createEditor } from '../editor.js';
-import { setTop, go, focusMode, saveBadge } from '../shell.js';
+import { mixer, setTop, go, focusMode, saveBadge } from '../shell.js';
 import { exportDialog } from '../export.js';
 import { chime } from '../ambient.js';
 import { sparkDialog } from './spark.js';
@@ -82,7 +82,7 @@ export function story(root, [id]) {
     p && h('details.prompt', { open: !s.plan || innerWidth > 820 }, h('summary', icon('pin', 15), p.name || `Zadání${p.genre && p.genre !== 'Mix' ? `, ${p.genre}` : ''}`), h('div.prompt-items', (p.items || []).map(i => h('p', h('small', i.label), i.text)), p.text && h('p', p.text), p.limit && h('p.lim', h('small', 'Závaží'), p.limit))),
     s.plan && beats,
     live && h('div.meter', time, info, h('div.bar', { role: 'progressbar', 'aria-label': 'Postup sprintu' }, bar), pauseB),
-    h('div.ed-bar', ed.toolbar, h('div.ed-bar-end', iconBtn('life-buoy', 'Nevím, jak dál', () => sparkDialog(t => ed.append(t))), iconBtn('type', 'Vzhled textu', textStyleMenu), iconBtn('maximize-2', 'Režim soustředění (F9)', () => { focusMode(true); ed.focus(false); }))),
+    h('div.ed-bar', iconBtn('headphones', 'Hudba a zvuky', mixer, 'snd'), ed.toolbar, h('div.ed-bar-end', iconBtn('life-buoy', 'Nevím, jak dál', () => sparkDialog(t => ed.append(t))), iconBtn('type', 'Vzhled textu', textStyleMenu), iconBtn('maximize-2', 'Režim soustředění (F9)', () => { focusMode(true); ed.focus(false); }))),
     h('div.page-scroll', { onclick: e => { if (e.target === e.currentTarget) ed.focus(); } }, h('div.page', ed.el)),
     h('div.status', counts, saveBadge())));
   meter(); drawBeats(); ed.focus();

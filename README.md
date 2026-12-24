@@ -41,7 +41,8 @@ js/store.js           ukládání (IndexedDB) a záloha
 js/model.js           knihy, scény, statistiky, hledání
 js/editor.js          textový editor
 js/prompts.js         databáze zadání, stačí připsat řádek
-js/ambient.js         syntéza zvuků
+js/ambient.js         přehrávač, seznam zvuků a nálad
+js/synth.js           výpočet zvuků a hudby (běží v synth-worker.js)
 js/export.js          txt, md, PDF, Word, e-kniha
 js/office.js          zápis .docx a .epub, načtení .docx, .md, .txt
 js/craft.js           otázky průvodce, stavby povídek, lekce, dílna nápadů

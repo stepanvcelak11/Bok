@@ -97,7 +97,7 @@ export function mountPlayer() {
       h('div.play-row',
         iconBtn(amb.isPlaying ? 'pause' : 'play', amb.isPlaying ? 'Pozastavit zvuky' : 'Přehrát zvuky', amb.playPause, 'play'),
         h('span.now', names.join(' + ') || 'Atmosféra'),
-        h('input', { type: 'range', min: 0, max: 1, step: .02, value: settings().volume, 'aria-label': 'Hlasitost', title: 'Hlasitost', oninput: e => amb.setVolume(+e.target.value) }), iconBtn('sliders-horizontal', 'Mixér zvuků', mixer, 'mix')));
+        h('input', { type: 'range', min: 0, max: 1, step: .02, value: settings().volume, 'aria-label': 'Hlasitost', title: 'Hlasitost', oninput: e => amb.setVolume(+e.target.value) }), iconBtn('sliders-horizontal', 'Hudba a zvuky', mixer, 'mix')));
     $('focus-sound').replaceChildren(icon(amb.isPlaying ? 'pause' : 'volume-2'));
   };
   amb.changed.addEventListener('change', draw); draw();
@@ -105,11 +105,21 @@ export function mountPlayer() {
   $('focus-exit').onclick = () => focusMode(false);
 }
 
+/** Řádek pod mixem: uložit současnou kombinaci, nebo smazat tu, která právě hraje. */
+function ownMood() {
+  if (!amb.active.size) return '';
+  const mine = amb.myMoods().find(([, m]) => amb.moodOn(m));
+  if (mine) return h('div.own-mood', h('span', `Hraje tvoje „${mine[0]}“`), btn('Uložit hlasitosti', 'check', () => { amb.saveMood(mine[0]); toast('Uloženo'); }), btn('Smazat', 'trash-2', () => amb.dropMood(mine[0])));
+  return h('form.own-mood', { onsubmit: e => { e.preventDefault(); const n = e.target.elements[0].value.trim(); if (!n) return e.target.elements[0].focus(); amb.saveMood(n); toast('Kombinace je uložená nahoře'); } }, h('input', { type: 'text', maxlength: 40, placeholder: 'Pojmenuj tuhle kombinaci', 'aria-label': 'Název kombinace' }), h('button.btn', { type: 'submit' }, icon('plus'), 'Uložit'));
+}
 export function mixer() {
   document.body.classList.remove('drawer');
-  dialog('Atmosféra', () => {
+  dialog('Hudba a zvuky', () => {
     const box = h('div'), draw = () => box.replaceChildren(
-      h('div.mix-list', amb.SOUNDS.map(s => { const on = amb.active.has(s.key); return h('div', { class: on ? 'on' : '' }, h('button', { type: 'button', 'aria-pressed': String(on), onclick: () => amb.toggleSound(s.key) }, icon(s.icon, 20), s.label), h('input', { type: 'range', min: 0, max: 1, step: .02, value: amb.level(s.key), disabled: !on, 'aria-label': `Hlasitost: ${s.label}`, oninput: e => amb.setLevel(s.key, +e.target.value) })); })),
+      h('p.muted', 'Zapni si, co chceš, a slaď hlasitost. Melodii samotnou, jen ptáky, nebo všechno dohromady.'),
+      h('div.chips.moods', { role: 'group', 'aria-label': 'Kombinace' }, [...amb.myMoods(), ...amb.MOODS].map(([t, m], i) => h('button', { type: 'button', class: i < amb.myMoods().length ? 'mine' : '', 'aria-pressed': String(amb.isPlaying && amb.moodOn(m)), onclick: () => amb.setMood(m) }, t))),
+      ...['Hudba', 'Příroda', 'Místa'].map(gr => [h('h3', gr), h('div.mix-list', amb.SOUNDS.filter(s => s.group === gr).map(s => { const on = amb.active.has(s.key); return h('div', { class: on ? 'on' : '' }, h('button', { type: 'button', 'aria-pressed': String(on), onclick: () => amb.toggleSound(s.key) }, icon(s.icon, 20), s.label), h('input', { type: 'range', min: 0, max: 1, step: .02, value: amb.level(s.key), disabled: !on, 'aria-label': `Hlasitost: ${s.label}`, oninput: e => amb.setLevel(s.key, +e.target.value) })); }))]).flat(),
+      ownMood(),
       h('label.set', h('span', 'Celková hlasitost'), h('input', { type: 'range', min: 0, max: 1, step: .02, value: settings().volume, oninput: e => amb.setVolume(+e.target.value) })),
       h('label.set', h('span', 'Vypnout za'), h('select', { value: '0', onchange: e => amb.setSleep(+e.target.value) }, [[0, amb.sleepAt ? 'Zrušit časovač' : 'Nevypínat'], [15, '15 minut'], [30, '30 minut'], [60, 'hodinu']].map(([v, t]) => h('option', { value: String(v) }, t)), amb.sleepAt ? h('option', { value: 'x', selected: true, disabled: true }, `Zbývá ${Math.ceil((amb.sleepAt - Date.now()) / 6e4)} min`) : '')),
       h('div.dlg-foot', btn(amb.isPlaying ? 'Pozastavit' : 'Přehrát', amb.isPlaying ? 'pause' : 'play', amb.playPause, 'primary')));

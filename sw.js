@@ -1,6 +1,6 @@
 // Offline provoz: vše se při instalaci uloží a dál se čte z mezipaměti.
 // VERSION a FILES generuje „npm run sw“, neupravuj je ručně.
-const VERSION = '8439c8bf07';
+const VERSION = '91d6ce1629';
 const FILES = [
   './',
   'css/base.css',
@@ -34,6 +34,8 @@ const FILES = [
   'js/scenery.js',
   'js/shell.js',
   'js/store.js',
+  'js/synth-worker.js',
+  'js/synth.js',
   'js/ui.js',
   'js/util.js',
   'js/views/book.js',
