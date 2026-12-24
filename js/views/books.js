@@ -4,13 +4,14 @@ import { newBook, newScene, bookWords, bookTouched, chapterWords, trashBook, res
 import { btn, dialog, confirmBox, toast } from '../ui.js';
 import { setTop, go } from '../shell.js';
 import { importFile } from '../office.js';
+import { ART, artOf, coverArt } from '../covers.js';
 import { shrink } from '../image.js';
 
 /** Barevná obálka knihy s ukazatelem postupu. */
 export function bookCover(b) {
   const w = bookWords(b), pct = b.target ? Math.min(100, Math.round(w / b.target * 100)) : 0;
   return h('a.book', { href: `#kniha-${b.id}-editor` },
-    h('div.cover', { class: b.cover ? 'pic-cover' : '', style: { '--c': b.color, ...(b.cover && { 'background-image': `linear-gradient(#0009, #0000 45%, #0008), url("${b.cover}")` }) } }, h('strong', b.title), b.subtitle && h('em', b.subtitle), h('span', b.genre || '')),
+    h('div.cover', { class: b.cover ? 'pic-cover' : '', style: { '--c': b.color, ...(b.cover && { 'background-image': `linear-gradient(#0009, #0000 45%, #0008), url("${b.cover}")` }) } }, !b.cover && coverArt(artOf(b)), h('strong', b.title), b.subtitle && h('em', b.subtitle), h('span', b.genre || '')),
     h('div.meta', h('span', wordsLabel(w)), h('span', b.target ? `${pct} %` : ''), h('div.bar', h('i', { style: { width: pct + '%', background: b.color } })), h('small', when(bookTouched(b)))));
 }
 
@@ -25,14 +26,17 @@ export function bookForm(b = {}) {
       target: h('input', { type: 'number', min: 0, step: 1000, value: b.target ?? 50000 }),
       synopsis: h('textarea', { rows: 4, placeholder: 'O čem to bude?' }, b.synopsis || ''),
     };
-    const sw = h('div.swatches', { role: 'radiogroup', 'aria-label': 'Barva obálky' }, COLORS.map(c => h('button', { type: 'button', role: 'radio', 'aria-label': `Barva ${c}`, 'aria-checked': String(c === color), style: { background: c }, onclick: e => { color = c; sw.querySelectorAll('button').forEach(x => x.setAttribute('aria-checked', String(x === e.target))); } })));
+    const sw = h('div.swatches', { role: 'radiogroup', 'aria-label': 'Barva obálky' }, COLORS.map(c => h('button', { type: 'button', role: 'radio', 'aria-label': `Barva ${c}`, 'aria-checked': String(c === color), style: { background: c }, onclick: e => { color = c; sw.querySelectorAll('button').forEach(x => x.setAttribute('aria-checked', String(x === e.target))); drawArts(); } })));
+    let art = b.art || ''; // prázdné = podle žánru
+    const arts = h('div.arts', { role: 'radiogroup', 'aria-label': 'Motiv obálky' }), drawArts = () => arts.replaceChildren(...Object.entries(ART).map(([k, [t]]) => h('button', { type: 'button', role: 'radio', 'aria-label': t, title: t, 'aria-checked': String(k === artOf({ art, genre: f.genre.value })), style: { background: color }, onclick: () => { art = k; drawArts(); } }, k === 'zadny' ? h('span', 'Bez') : coverArt(k))));
+    f.genre.addEventListener('change', drawArts); drawArts();
     const file = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: async () => { const u = URL.createObjectURL(file.files[0]); try { cover = await shrink(u, 900, 'image/jpeg'); drawPic(); } catch { toast('Obrázek se nepodařilo načíst'); } URL.revokeObjectURL(u); } });
     const pic = h('div.row'), drawPic = () => pic.replaceChildren(cover ? h('img.cover-thumb', { src: cover, alt: 'Obálka' }) : '', btn(cover ? 'Změnit obrázek' : 'Nahrát obrázek', 'image', () => file.click()), cover ? btn('Odebrat', null, () => { cover = ''; drawPic(); }) : '', file);
     drawPic();
-    return h('form', { onsubmit: e => { e.preventDefault(); const title = f.title.value.trim(); if (title) close({ title, subtitle: f.subtitle.value.trim(), genre: f.genre.value, target: Math.max(0, +f.target.value || 0), synopsis: f.synopsis.value.trim(), color, cover }); } },
+    return h('form', { onsubmit: e => { e.preventDefault(); const title = f.title.value.trim(); if (title) close({ title, subtitle: f.subtitle.value.trim(), genre: f.genre.value, target: Math.max(0, +f.target.value || 0), synopsis: f.synopsis.value.trim(), color, cover, art }); } },
       h('label.field', 'Název', f.title), h('label.field', 'Podtitul', f.subtitle),
       h('div.pair', h('label.field', 'Žánr', f.genre), h('label.field', 'Cílový počet slov', f.target)),
-      h('label.field', 'Synopse', f.synopsis), h('div.field', 'Barva obálky', sw), h('div.field', 'Obrázek na obálku', pic),
+      h('label.field', 'Synopse', f.synopsis), h('div.field', 'Barva obálky', sw), h('div.field', 'Motiv', arts), h('div.field', 'Nebo vlastní obrázek', pic),
       h('div.dlg-foot', btn('Zrušit', null, () => close()), h('button.btn.primary', { type: 'submit' }, b.id ? 'Uložit' : 'Založit knihu')));
   });
 }

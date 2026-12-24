@@ -7,18 +7,21 @@ import { startGuide } from './guide.js';
 import { setTop, go } from '../shell.js';
 
 /** Rychlé pole; slova začínající # se stanou štítky. */
-export function ideaForm(after) {
+export function ideaForm(after, stay = true) {
   const t = h('textarea', { rows: 2, placeholder: 'Zapiš myšlenku, než uteče. #štítek ji zařadí.', 'aria-label': 'Nový nápad', onkeydown: e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit(); } } });
   const submit = () => {
     const raw = t.value.trim(), tags = [...raw.matchAll(/(?:^|\s)#([\p{L}\p{N}_-]+)/gu)].map(m => m[1].toLowerCase()), text = raw.replace(/(^|\s)#[\p{L}\p{N}_-]+/gu, '$1').replace(/ {2,}/g, ' ').trim();
     if (!text) return t.focus();
-    put('ideas', { id: uid(), text, tags: [...new Set(tags)], createdAt: Date.now() }); t.value = ''; toast('Nápad je v bezpečí'); after(); document.querySelector('.idea-form textarea')?.focus();
+    put('ideas', { id: uid(), text, tags: [...new Set(tags)], createdAt: Date.now() }); t.value = ''; toast('Nápad je v bezpečí'); after(); if (stay) document.querySelector('.idea-form textarea')?.focus();
   };
   return h('form.idea-form', { onsubmit: e => { e.preventDefault(); submit(); } }, t, h('button.btn', { type: 'submit' }, icon('plus', 17), 'Uložit nápad'));
 }
+/** Zápis nápadu odkudkoli, bez odchodu z rozepsaného textu. */
+export const quickIdea = () => document.querySelector('dialog[open]') || dialog('Rychlý nápad', close => { const f = ideaForm(() => { close(); if (['nastenka', 'napady'].includes(document.body.dataset.view)) go(location.hash.slice(1) || 'nastenka'); }, false); setTimeout(() => f.querySelector('textarea').focus()); return [h('p.muted', 'Uloží se do trezoru a můžeš psát dál.'), f]; });
+const hue = i => i.tags[0] ? ['blue', 'green', 'orange', 'rose', 'violet', 'teal'][[...i.tags[0]].reduce((n, x) => n + x.charCodeAt(0), 0) % 6] : 'gold';
 export function ideaRow(i, refresh) {
   const start = () => go(`pribeh-${newStory({ prompt: { text: i.text }, goal: { type: 'time', value: 10 } }).id}`);
-  return h('article.idea', { class: i.pinned ? 'pinned' : '' }, h('p', i.text), h('footer', i.pinned && icon('pin', 13), i.tags.map(t => h('span.tag', t)), h('small', when(i.createdAt)),
+  return h('article.idea', { class: i.pinned ? 'pinned' : '', style: { '--c': `var(--${hue(i)})` } }, h('p', i.text), h('footer', i.pinned && icon('pin', 13), i.tags.map(t => h('span.tag', t)), h('small', when(i.createdAt)),
     iconBtn('ellipsis', 'Možnosti nápadu', e => menu(e.currentTarget, [
       { label: 'Rozepsat na 10 minut', icon: 'timer', run: start },
       { label: 'Postavit z něj povídku', icon: 'sparkles', run: () => startGuide({ kdo: i.text }) },

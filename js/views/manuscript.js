@@ -6,6 +6,7 @@ import { iconBtn, btn, menu, toast, dialog, dragSort, moveById } from '../ui.js'
 import { createEditor } from '../editor.js';
 import { mixer, focusMode, saveBadge, go } from '../shell.js';
 import { avatar, cardDialog } from './world.js';
+import { quickIdea } from './ideas.js';
 import { sparkDialog } from './spark.js';
 import { findDialog, takeFind, searchRe } from './find.js';
 import { analyze } from '../analysis.js';
@@ -132,7 +133,7 @@ export default function manuscript(root, b, sub) {
     const ids = order(), i = ids.indexOf(s.id), nav = (k, lab) => ids[k] ? h('button.link', { type: 'button', onclick: () => open(ids[k]) }, lab === 'prev' ? '← ' : '', get('scenes', ids[k]).title, lab === 'next' ? ' →' : '') : h('span');
     center.replaceChildren(
       h('div.ed-bar', iconBtn('list', 'Obsah knihy', () => { document.body.classList.toggle('show-tree'); }, 'only-narrow'), iconBtn('headphones', 'Hudba a zvuky', mixer, 'snd'), ed.toolbar,
-        h('div.ed-bar-end', iconBtn('life-buoy', 'Nevím, jak dál', () => sparkDialog(t => ed.append(t))), iconBtn('replace', 'Najít a nahradit (Ctrl+H)', () => find()), iconBtn('type', 'Vzhled textu', textStyleMenu), iconBtn('history', 'Verze scény', versions), iconBtn('maximize-2', 'Režim soustředění (F9)', () => { focusMode(true); ed.focus(false); }), iconBtn('panel-right', 'Panel scény', toggleInsp))),
+        h('div.ed-bar-end', iconBtn('life-buoy', 'Nevím, jak dál', () => sparkDialog(t => ed.append(t))), iconBtn('lightbulb', 'Zapsat nápad bokem (Ctrl+J)', quickIdea), iconBtn('replace', 'Najít a nahradit (Ctrl+H)', () => find()), iconBtn('type', 'Vzhled textu', textStyleMenu), iconBtn('history', 'Verze scény', versions), iconBtn('maximize-2', 'Režim soustředění (F9)', () => { focusMode(true); ed.focus(false); }), iconBtn('panel-right', 'Panel scény', toggleInsp))),
       h('div.page-scroll', { onclick: e => { if (e.target === e.currentTarget) ed.focus(); } }, h('div.page',
         h('p.crumb', chapterOf(s.id)?.title),
         h('input.scene-title', { value: s.title, 'aria-label': 'Název scény', oninput: e => { s.title = e.target.value.trim() || 'Bez názvu'; put('scenes', s); const n = tree.querySelector(`[data-id="${s.id}"] .name`); if (n) n.textContent = s.title; }, onkeydown: e => { if (e.key === 'Enter') { e.preventDefault(); ed.focus(false); } } }),

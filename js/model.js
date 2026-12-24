@@ -1,5 +1,5 @@
 // Datový model: zakládání, mazání a výpočty nad knihami, příběhy a statistikami.
-import { all, get, put, del, settings } from './store.js';
+import { all, get, put, del, settings, events } from './store.js';
 import { uid, countWords, htmlText, textOf, dayKey, addDays, fold, sanitize } from './util.js';
 
 export const COLORS = ['#2440c4', '#0f6b62', '#b3261e', '#7a4b12', '#5b3a8c', '#1f2937', '#c2557a', '#c98a00'];
@@ -10,9 +10,9 @@ export const SCENE_STATES = [['', 'Bez stavu'], ['napad', 'Nápad'], ['koncept',
 export function newScene(bookId, title = 'Nová scéna', html = '') {
   return put('scenes', { id: uid(), bookId, title, html, words: countWords(htmlText(html)), synopsis: '', state: '' });
 }
-export function newBook({ title, subtitle = '', genre = '', color, target = 50000, synopsis = '', cover = '', chapterTitle = 'Kapitola 1', sceneTitle = 'Scéna 1', html = '' }) {
+export function newBook({ title, subtitle = '', genre = '', color, target = 50000, synopsis = '', cover = '', chapterTitle = 'Kapitola 1', sceneTitle = 'Scéna 1', html = '', art = '' }) {
   const id = uid(), s = newScene(id, sceneTitle, html);
-  return put('books', { id, title, subtitle, genre, synopsis, target, cover, color: color || COLORS[all('books').length % COLORS.length], createdAt: Date.now(),
+  return put('books', { id, title, subtitle, genre, synopsis, target, cover, art, color: color || COLORS[all('books').length % COLORS.length], createdAt: Date.now(),
     chapters: [{ id: uid(), title: chapterTitle, scenes: [s.id] }], events: [], maps: [{ id: 'hlavni', name: 'Hlavní mapa', nodes: [], edges: [] }], lastScene: s.id });
 }
 export const bookScenes = b => b.chapters.flatMap(c => c.scenes.map(id => get('scenes', id)).filter(Boolean));
@@ -100,6 +100,7 @@ export function credit(delta) {
   if (!delta) return;
   const id = dayKey(), d = get('days', id) || { id, words: 0 };
   d.words = Math.max(0, d.words + delta);
+  if (delta > 0 && !d.hit && d.words >= goal()) { d.hit = true; queueMicrotask(() => events.dispatchEvent(new Event('goal'))); }
   put('days', d);
 }
 export const wordsOn = d => get('days', dayKey(d))?.words || 0;

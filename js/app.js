@@ -1,14 +1,17 @@
 // Vstupní bod: načtení dat, směrování podle adresy (#sekce-id-záložka).
 import { load, settings, setSetting, events, all, flush } from './store.js';
 import { seed } from './sample.js';
-import { applyTheme, drawSidebar, drawChrome, mountPlayer, focusMode, toggleSidebar, setRouter, watchKeyboard } from './shell.js';
+import { applyTheme, drawSidebar, drawChrome, mountPlayer, focusMode, toggleSidebar, setRouter, watchKeyboard, go } from './shell.js';
 import { registerSW } from './pwa.js';
 import dashboard from './views/dashboard.js';
-import books from './views/books.js';
+import books, { createBook } from './views/books.js';
 import book from './views/book.js';
 import gym from './views/gym.js';
 import { stories, story } from './views/stories.js';
-import ideas from './views/ideas.js';
+import ideas, { quickIdea } from './views/ideas.js';
+import { celebrate } from './celebrate.js';
+import { icon } from './util.js';
+import { menu } from './ui.js';
 import reader from './views/reader.js';
 import stats from './views/stats.js';
 import trash from './views/trash.js';
@@ -50,6 +53,11 @@ document.getElementById('scrim').onclick = () => document.body.classList.remove(
 document.getElementById('side-close').onclick = () => toggleSidebar(false);
 // jiná karta prohlížeče něco uložila → převzít její verzi
 events.addEventListener('external', () => { if (document.hidden) document.addEventListener('visibilitychange', render, { once: true }); else if (!document.hasFocus()) render(); });
+// rychlý zápis: Ctrl+J kdekoli, na mobilu kulaté tlačítko
+addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'j') { e.preventDefault(); quickIdea(); } });
+document.getElementById('fab').append(icon('plus', 26));
+document.getElementById('fab').onclick = e => menu(e.currentTarget, [{ label: 'Zapsat nápad', icon: 'lightbulb', run: quickIdea }, { label: 'Nový příběh', icon: 'sparkles', run: () => go('pruvodce') }, { label: 'Nová kniha', icon: 'book-plus', run: createBook }]);
+events.addEventListener('goal', () => celebrate(settings().goal));
 addEventListener('pointerdown', () => navigator.storage?.persist?.().catch(() => {}), { once: true });
 flush();
 registerSW();

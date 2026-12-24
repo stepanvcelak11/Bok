@@ -1,5 +1,5 @@
 // Krátké příběhy: seznam a editor sprintu s odpočtem.
-import { h, icon, num, wordsLabel, when, clock } from '../util.js';
+import { h, icon, num, wordsLabel, when, clock, textOf } from '../util.js';
 import { all, get, put, del } from '../store.js';
 import { storyToBook, trashStory, restoreTrash } from '../model.js';
 import { btn, iconBtn, menu, toast, dialog } from '../ui.js';
@@ -8,6 +8,7 @@ import { mixer, setTop, go, focusMode, saveBadge } from '../shell.js';
 import { exportDialog } from '../export.js';
 import { chime } from '../ambient.js';
 import { sparkDialog } from './spark.js';
+import { quickIdea } from './ideas.js';
 import { REVISION, COURSE } from '../craft.js';
 import { textStyleMenu } from './settings.js';
 
@@ -22,10 +23,18 @@ export function storyRow(s, refresh) {
   return h('article.story', h('a', { href: `#pribeh-${s.id}` }, h('strong', name(s)), h('small', `${wordsLabel(s.words)}, ${when(s.updatedAt)}${s.done ? '' : ', rozepsáno'}${s.bookId && get('books', s.bookId) ? ', proměněno v knihu' : ''}`)),
     iconBtn('ellipsis', `Možnosti: ${name(s)}`, e => menu(e.currentTarget, options(s, refresh))));
 }
+const HUES = { Fantasy: 'violet', 'Sci-Fi': 'teal', Detektivka: 'blue', Horor: 'rose', Drama: 'orange', Romance: 'rose' };
+function storyCard(s, refresh) {
+  const t = textOf(s).trim().replace(/\s+/g, ' '), g = s.prompt?.genre && s.prompt.genre !== 'Mix' ? s.prompt.genre : '', part = s.goal?.type === 'words' && !s.done ? Math.min(100, s.words / s.goal.value * 100) : 0;
+  return h('article.scard', { style: { '--c': `var(--${s.course !== undefined ? 'green' : HUES[g] || 'gold'})` } },
+    h('a', { href: `#pribeh-${s.id}` }, h('small.kind', s.course !== undefined ? 'Cesta' : s.plan ? 'Průvodce' : g || 'Sprint', s.done ? h('span', icon('check', 14), 'Hotovo') : h('span', 'Rozepsáno')), h('strong', name(s)), h('p', t.slice(0, 220) || 'Zatím prázdná stránka.'), part ? h('div.bar', h('i', { style: { width: part + '%' } })) : ''),
+    h('footer', h('small', `${wordsLabel(s.words)}, ${when(s.updatedAt)}${s.bookId && get('books', s.bookId) ? ', proměněno v knihu' : ''}`), iconBtn('ellipsis', `Možnosti: ${name(s)}`, e => menu(e.currentTarget, options(s, refresh)))));
+}
+let show = 'vse';
 export function stories(root, _, refresh) {
   setTop({ title: 'Příběhy', actions: [btn('Nový sprint', 'dumbbell', () => go('posilovna'), 'primary')] });
   const list = all('stories').sort((a, b) => b.updatedAt - a.updatedAt);
-  root.append(h('div.wrap', list.length ? h('div.rows', list.map(s => storyRow(s, refresh))) : h('div.empty', h('p', 'Každý sprint z posilovny se uloží sem. Ten první může mít klidně jen deset minut.'), btn('Do posilovny', 'dumbbell', () => go('posilovna'), 'primary'))));
+  root.append(h('div.wrap', list.length ? [h('div.chips.filter', { role: 'group', 'aria-label': 'Zobrazit' }, [['vse', 'Všechny', () => true], ['rozepsane', 'Rozepsané', s => !s.done], ['hotove', 'Hotové', s => s.done]].map(([k, t, f]) => h('button', { type: 'button', 'aria-pressed': String(show === k), onclick: () => { show = k; refresh(); } }, t, h('small', num(list.filter(f).length))))), h('div.scards', list.filter(s => show === 'vse' || (show === 'hotove') === !!s.done).map(s => storyCard(s, refresh))), show !== 'vse' && !list.some(s => (show === 'hotove') === !!s.done) && h('p.muted', show === 'hotove' ? 'Zatím nic hotového. Dokončený příběh se objeví tady.' : 'Nic rozepsaného, všechno máš dopsané.')] : h('div.empty', h('p', 'Každý sprint z posilovny se uloží sem. Ten první může mít klidně jen deset minut.'), btn('Do posilovny', 'dumbbell', () => go('posilovna'), 'primary'))));
 }
 
 export function story(root, [id]) {
@@ -82,7 +91,7 @@ export function story(root, [id]) {
     p && h('details.prompt', { open: !s.plan || innerWidth > 820 }, h('summary', icon('pin', 15), p.name || `Zadání${p.genre && p.genre !== 'Mix' ? `, ${p.genre}` : ''}`), h('div.prompt-items', (p.items || []).map(i => h('p', h('small', i.label), i.text)), p.text && h('p', p.text), p.limit && h('p.lim', h('small', 'Závaží'), p.limit))),
     s.plan && beats,
     live && h('div.meter', time, info, h('div.bar', { role: 'progressbar', 'aria-label': 'Postup sprintu' }, bar), pauseB),
-    h('div.ed-bar', iconBtn('headphones', 'Hudba a zvuky', mixer, 'snd'), ed.toolbar, h('div.ed-bar-end', iconBtn('life-buoy', 'Nevím, jak dál', () => sparkDialog(t => ed.append(t))), iconBtn('type', 'Vzhled textu', textStyleMenu), iconBtn('maximize-2', 'Režim soustředění (F9)', () => { focusMode(true); ed.focus(false); }))),
+    h('div.ed-bar', iconBtn('headphones', 'Hudba a zvuky', mixer, 'snd'), ed.toolbar, h('div.ed-bar-end', iconBtn('life-buoy', 'Nevím, jak dál', () => sparkDialog(t => ed.append(t))), iconBtn('lightbulb', 'Zapsat nápad bokem (Ctrl+J)', quickIdea), iconBtn('type', 'Vzhled textu', textStyleMenu), iconBtn('maximize-2', 'Režim soustředění (F9)', () => { focusMode(true); ed.focus(false); }))),
     h('div.page-scroll', { onclick: e => { if (e.target === e.currentTarget) ed.focus(); } }, h('div.page', ed.el)),
     h('div.status', counts, saveBadge())));
   meter(); drawBeats(); ed.focus();

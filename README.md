@@ -48,6 +48,7 @@ js/office.js          zápis .docx a .epub, načtení .docx, .md, .txt
 js/craft.js           otázky průvodce, stavby povídek, lekce, dílna nápadů
 js/analysis.js        rozbor rukopisu
 js/scenery.js         krajina na nástěnce
+js/covers.js          motivy obálek knih
 js/sample.js          ukázková data
 js/views/             jedna sekce = jeden soubor
 ```
