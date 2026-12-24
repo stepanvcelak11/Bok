@@ -1,0 +1,126 @@
+// Projde hlavní funkce v prohlížeči. Spuštění: npm test (potřebuje Playwright)
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { createRequire } from 'node:module';
+import { serve } from '../tools/serve.mjs';
+const { chromium } = createRequire(import.meta.url)('playwright');
+const server = await serve(0), URL_ = `http://localhost:${server.address().port}/`;
+const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
+
+const groups = {
+  async 'editor a strom'(p, t) {
+    await t.open('knihy'); await p.click('a.book');
+    await p.click('.tree-list .scene >> nth=0'); await p.waitForSelector('.prose');
+    const before = await t.words();
+    await p.locator('.prose').click(); await p.keyboard.press('Control+End'); await p.keyboard.press('Enter');
+    await p.keyboard.type('Matyáš "tiše" kývl... a pak--nic', { delay: 5 });
+    await p.waitForFunction(() => document.querySelector('.save-state').dataset.state === 'saved' && document.querySelector('.prose').textContent.includes('nic'));
+    const txt = await p.locator('.prose').innerText();
+    assert.ok(txt.includes('„tiše“') && txt.includes('…') && txt.includes('–'), 'česká typografie: ' + txt.slice(-50));
+    await p.waitForFunction(b => parseInt(document.querySelector('.counts b').textContent) > b, before); assert.equal(await p.locator('.mentions a').count() >= 1, true);
+    // zkratky a formátování
+    await p.keyboard.press('Enter'); await p.keyboard.type('# '); await p.keyboard.type('Nadpis'); assert.equal(await p.locator('.prose h2').innerText(), 'Nadpis');
+    await p.keyboard.press('Enter'); await p.keyboard.type('- prvni'); assert.equal(await p.locator('.prose ul li').innerText(), 'prvni');
+    await p.keyboard.press('Enter'); await p.keyboard.press('Enter');
+    await p.keyboard.type('citace'); await p.click('.toolbar [aria-label=Citace]'); assert.equal(await p.locator('.prose blockquote').innerText(), 'citace');
+    await p.click('.toolbar [aria-label=Citace]'); assert.equal(await p.locator('.prose blockquote').count(), 0);
+    await p.keyboard.press('Control+b'); await p.keyboard.type(' tlustě'); assert.match(await p.locator('.prose').innerHTML(), /<(b|strong)>[^<]*tlustě/);
+    // text přežije okamžité znovunačtení
+    await p.keyboard.type(' KONEC'); await p.reload(); await p.waitForSelector('.prose'); assert.ok((await p.locator('.prose').innerText()).includes('KONEC'), 'text po reloadu');
+    // přetažení scény za poslední scénu druhé kapitoly
+    const row = i => p.locator('.tree-list .scene').nth(i), a = await row(0).boundingBox(), z = await row(2).boundingBox();
+    const name = await row(0).locator('.name').innerText();
+    await p.mouse.move(a.x + 60, a.y + 15); await p.mouse.down(); await p.mouse.move(a.x + 60, a.y + 40, { steps: 3 }); await p.mouse.move(z.x + 60, z.y + z.height - 3, { steps: 5 }); await p.mouse.up();
+    assert.equal(await row(2).locator('.name').innerText(), name, 'přetažení scény');
+    // přidání, smazání, vrácení
+    await p.click('.tree-foot >> text=Kapitola'); await p.keyboard.type('Třetí'); await p.keyboard.press('Enter');
+    await p.waitForFunction(() => !document.querySelector('.rename'), null, { timeout: 2000 }).catch(async e => { throw new Error(await p.evaluate(() => document.activeElement.outerHTML.slice(0, 150) + document.querySelector('.rename').value)); });
+    assert.equal(await p.locator('.tree-list .chapter').count(), 3); assert.equal(await p.locator('.tree-list .chapter .name').last().innerText(), 'Třetí');
+    await p.locator('.tree-list .chapter').last().hover(); await p.locator('.tree-list .chapter .icon-btn').last().click(); await p.click('.menu .danger');
+    assert.equal(await p.locator('.tree-list .chapter').count(), 2); await p.click('.toast button'); assert.equal(await p.locator('.tree-list .chapter').count(), 3);
+    // soustředění
+    await p.click('[aria-label^="Režim soustředění"]'); assert.equal(await p.locator('#side').isVisible(), false); await p.click('#focus-exit'); assert.equal(await p.locator('#side').isVisible(), true);
+    // vložení cizího HTML
+    await p.click('.prose'); await p.evaluate(() => { const d = new DataTransfer(); d.setData('text/html', '<p onclick="x()">A <span style="font-weight:700">tučné</span></p><script>window.zle=1</script><p>B<img src=x onerror="window.zle=1"></p>'); document.querySelector('.prose').dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); });
+    const html = await p.locator('.prose').innerHTML(); assert.ok(/tučné/.test(html) && !/onclick|img|script/.test(html), html); assert.equal(await p.evaluate(() => window.zle), undefined);
+  },
+  async 'svět, osa a mapa'(p, t) {
+    const id = await t.bookId();
+    await t.open(`kniha-${id}-svet`); assert.equal(await p.locator('.card').count(), 4);
+    await p.click('text=Nová karta'); await p.click('.menu >> text=Nová postava'); await p.keyboard.type('Eliška Tichá');
+    await p.locator('dialog .tag-input input').fill('sestra'); await p.keyboard.press('Enter'); assert.equal(await p.locator('dialog .tag').count(), 1);
+    await p.locator('dialog input[type=file]').setInputFiles('icons/icon-512.png'); await p.waitForSelector('dialog .avatar img');
+    assert.match(await p.locator('dialog .avatar img').getAttribute('src'), /^data:image/);
+    await p.click('dialog >> text=Hotovo'); await p.waitForFunction(() => document.querySelectorAll('.card').length === 5);
+    await p.click('.chips >> text=#sestra'); assert.equal(await p.locator('.card').count(), 1);
+    await t.open(`kniha-${id}-osa`); const first = () => p.locator('.event h3').first().innerText(), was = await first();
+    await p.click('text=Nová událost'); await p.keyboard.type('Epilog'); await p.click('dialog .pick button >> nth=0'); await p.click('dialog >> text=Uložit'); await p.waitForFunction(() => document.querySelectorAll('.event').length === 4);
+    const g = await p.locator('.event .grip').first().boundingBox(), e = await p.locator('.event').nth(1).boundingBox();
+    await p.mouse.move(g.x + 8, g.y + 8); await p.mouse.down(); await p.mouse.move(g.x + 8, g.y + 40, { steps: 3 }); await p.mouse.move(g.x + 8, e.y + e.height - 10, { steps: 5 }); await p.mouse.up(); assert.notEqual(await first(), was, 'přetažení události');
+    await p.click('.segmented >> text=Osa'); assert.equal(await p.locator('.axis .event').count(), 4);
+    const x0 = await p.locator('.event .grip').nth(0).boundingBox(), x2 = await p.locator('.event').nth(2).boundingBox(), n0 = await first();
+    await p.mouse.move(x0.x + 8, x0.y + 8); await p.mouse.down(); await p.mouse.move(x0.x + 60, x0.y + 8, { steps: 3 }); await p.mouse.move(x2.x + x2.width - 20, x0.y + 8, { steps: 5 }); await p.mouse.up(); assert.equal(await p.locator('.event h3').nth(2).innerText(), n0, 'přetažení na vodorovné ose');
+    await t.open(`kniha-${id}-mapa`); const cnt = async () => [await p.locator('.node').count(), await p.locator('.edges g').count()]; assert.deepEqual(await cnt(), [6, 7]);
+    const box = await p.locator('.plane').boundingBox();
+    await p.mouse.dblclick(box.x + 60, box.y + box.height - 60); await p.keyboard.type('Nový'); await p.keyboard.press('Enter'); assert.deepEqual(await cnt(), [7, 7]);
+    const nb = p.locator('.node.sel'), b0 = await nb.boundingBox(); await p.mouse.move(b0.x + 15, b0.y + 20); await p.mouse.down(); await p.mouse.move(b0.x + 95, b0.y - 20, { steps: 4 }); await p.mouse.up(); assert.ok(Math.abs((await nb.boundingBox()).x - b0.x - 80) < 3, 'posun uzlu');
+    const port = await p.locator('.node.sel .port').boundingBox(), to = await p.locator('.node', { hasText: 'Kde je otec' }).boundingBox();
+    await p.mouse.move(port.x + 12, port.y + 12); await p.mouse.down(); await p.mouse.move(to.x + 30, to.y + 20, { steps: 6 }); await p.mouse.up(); assert.deepEqual(await cnt(), [7, 8]);
+    await p.keyboard.press('Delete'); assert.deepEqual(await cnt(), [6, 7]); await p.keyboard.press('Control+z'); assert.deepEqual(await cnt(), [7, 8]);
+    await p.waitForTimeout(600); await p.reload(); await p.waitForSelector('.node'); assert.deepEqual(await cnt(), [7, 8], 'mapa po reloadu');
+  },
+  async 'posilovna a proměna v knihu'(p, t) {
+    const db = await p.evaluate(async () => { const m = await import('./js/prompts.js'); return m.SLOTS.map(s => [Object.keys(m.PROMPTS[s.key]).length, ...Object.values(m.PROMPTS[s.key]).map(a => new Set(a).size)]); });
+    for (const [g, ...n] of db) { assert.equal(g, 6); assert.ok(n.every(x => x >= 7)); }
+    await t.open('posilovna'); await p.click('.chips >> text=Horor'); const slot = i => p.locator('.slot p').nth(i).innerText();
+    await p.locator('.slot [aria-label^=Zamknout]').first().click(); const [a, b] = [await slot(0), await slot(1)]; await p.click('text=Vygenerovat zadání'); assert.equal(await slot(0), a); assert.notEqual(await slot(1), b);
+    await p.click('text=Na počet slov'); await p.fill('.custom input', '5'); await p.keyboard.press('Tab'); await p.click('text=Začít psát');
+    await p.waitForSelector('.prompt'); assert.ok((await p.locator('.prompt').innerText()).includes(a)); await p.keyboard.type('Jedna dvě tři čtyři pět šest', { delay: 5 });
+    await p.waitForSelector('.toast >> text=Cíl splněn'); await p.click('#top >> text=Dokončit'); await p.click('dialog >> text=Proměnit v knihu');
+    await p.waitForSelector('.tree-list .chapter'); assert.ok((await p.locator('.prose').innerText()).includes('Jedna dvě')); assert.equal(await p.locator('.tree-list .chapter').count(), 1);
+    // odpočet
+    await t.open('posilovna'); await p.click('text=Na čas'); await p.click('text=Začít psát'); assert.equal(await p.locator('.time').innerText(), '10:00'); await p.keyboard.type('Start '); await p.waitForFunction(() => /^9:5/.test(document.querySelector('.time').textContent), null, { timeout: 5000 });
+    // trezor
+    await t.open('napady'); const n = await p.locator('.idea').count(); await p.fill('.idea-form textarea', 'Havran, který lže #postavy #fantasy'); await p.keyboard.press('Enter'); assert.equal(await p.locator('.idea').count(), n + 1); assert.equal(await p.locator('.idea').first().locator('.tag').count(), 2);
+    await p.keyboard.press('Control+k'); await p.keyboard.type('havran'); await p.waitForSelector('.results strong >> text=Havran');
+  },
+  async 'export, záloha a obnova'(p, t) {
+    const id = await t.bookId(); await t.open(`kniha-${id}-editor`);
+    const dl = async sel => { const [d] = await Promise.all([p.waitForEvent('download'), p.click(sel)]); return [d.suggestedFilename(), fs.readFileSync(await d.path(), 'utf8')]; };
+    await p.click('[aria-label="Exportovat knihu"]'); let [name, md] = await dl('dialog >> text=Markdown'); assert.equal(name, 'proti-proudu.md'); assert.ok(md.startsWith('# Proti proudu') && md.includes('## Účet za roky') && md.includes('* * *'));
+    await p.click('[aria-label="Exportovat knihu"]'); const [, txt] = await dl('dialog >> text=Prostý text'); assert.ok(txt.includes('Účet za roky') && !txt.includes('##'));
+    await p.evaluate(() => { window.print = () => { window.tisk = document.getElementById('print').innerText.length; }; }); await p.click('[aria-label="Exportovat knihu"]'); await p.click('dialog >> text=PDF'); await p.waitForFunction(() => window.tisk > 0);
+    const pdf = await p.pdf({ preferCSSPageSize: true }); assert.ok(pdf.length > 20000); if (process.env.PDF) fs.writeFileSync(process.env.PDF, pdf);
+    await t.open('nastaveni'); const [, json] = await dl('text=Stáhnout zálohu'); const bak = JSON.parse(json); assert.equal(bak.data.books.length, 1); assert.equal(bak.data.scenes.length, 3);
+    bak.data.scenes[0].html += '<img src=x onerror="window.zle=1">';
+    await p.click('text=Odstranit ukázková data'); await p.click('dialog >> text="Odstranit"'); await t.open('knihy'); assert.equal(await p.locator('a.book').count(), 0);
+    await t.open('nastaveni'); const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.click('text=Obnovit ze zálohy')]); await fc.setFiles({ name: 'z.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(bak)) }); await p.click('dialog >> text=Přidat k současným'); await p.waitForSelector('text=Data jsou obnovená');
+    await t.open('knihy'); assert.equal(await p.locator('a.book').count(), 1); await p.click('a.book'); await p.waitForSelector('.prose'); assert.equal(await p.evaluate(() => window.zle), undefined);
+  },
+  async 'zvuky, motiv a statistiky'(p, t) {
+    const lv = await p.evaluate(async () => { const { render, SOUNDS } = await import('./js/ambient.js'); return SOUNDS.map(s => { const [c] = render(s.key, 3); let r = 0, m = 0; for (const x of c) { r += x * x; m = Math.max(m, Math.abs(x)); } return [s.key, Math.sqrt(r / c.length), m]; }); });
+    for (const [k, r, m] of lv) assert.ok(r > .02 && r < .2 && m < 1, `${k}: rms ${r}, max ${m}`); console.log('   hlasitosti', lv.map(x => `${x[0]} ${x[1].toFixed(3)}/${x[2].toFixed(2)}`).join(', '));
+    await p.click('[aria-label=Kavárna]'); await p.click('[aria-label=Déšť]'); assert.equal(await p.locator('.now').innerText(), 'Déšť + Kavárna'); await p.click('[aria-label="Pozastavit zvuky"]'); await p.waitForSelector('[aria-label="Přehrát zvuky"]');
+    await t.open('nastaveni'); await p.click('text=Tmavý'); assert.equal(await p.evaluate(() => document.documentElement.dataset.mode), 'dark'); await p.waitForTimeout(600); await p.reload(); await p.waitForSelector('body[data-ready]'); assert.equal(await p.evaluate(() => document.documentElement.dataset.mode), 'dark');
+    const id = await t.bookId(); await t.open(`kniha-${id}-editor`); await p.click('.prose'); await p.keyboard.type('jedna dva tři '); await p.waitForTimeout(400); await t.open('nastenka'); assert.match(await p.locator('.today .big').innerText(), /^3/); assert.match(await p.locator('.stats').innerText(), /4\s*dny v řadě/);
+    await p.keyboard.press('Control+b'); await p.waitForTimeout(300); assert.equal(await p.locator('#side').isVisible(), false);
+  },
+};
+const offline = async () => {
+  const ctx = await browser.newContext(), p = await ctx.newPage(); await p.goto(URL_); await p.waitForSelector('body[data-ready]');
+  await p.evaluate(() => navigator.serviceWorker.ready); await p.waitForFunction(() => navigator.serviceWorker.controller);
+  await ctx.setOffline(true); await p.reload(); await p.waitForSelector('body[data-ready]'); await p.goto(URL_ + '#posilovna'); await p.click('text=Vygenerovat zadání');
+  assert.equal(await p.evaluate(() => document.fonts.load('16px Lora', 'ř').then(f => f.length > 0)), true);
+  const m = await (await ctx.newCDPSession(p)).send('Page.getInstallabilityErrors'); const errs = m.installabilityErrors.filter(e => e.errorId !== 'in-incognito'); assert.deepEqual(errs, []); await ctx.close();
+};
+const run = async (name, fn) => {
+  const ctx = await browser.newContext({ viewport: { width: 1360, height: 860 }, serviceWorkers: 'block', acceptDownloads: true }), p = await ctx.newPage(), errors = [];
+  p.setDefaultTimeout(8000); p.on('pageerror', e => errors.push(e.message)); p.on('console', m => m.type() === 'error' && errors.push(m.text()));
+  await p.goto(URL_); await p.waitForSelector('body[data-ready]');
+  const t = { open: async h => { await p.evaluate(x => { location.hash = x; }, h); await p.waitForTimeout(120); }, words: () => p.locator('.counts b').innerText().then(x => parseInt(x)), bookId: () => p.evaluate(async () => (await import('./js/store.js')).all('books')[0].id) };
+  await fn(p, t); assert.deepEqual(errors, []); await ctx.close();
+};
+const jobs = [...Object.entries(groups).map(([n, f]) => [n, () => run(n, f)]), ['offline a instalace', offline]];
+const res = await Promise.all(jobs.map(([n, f]) => f().then(() => [n], e => [n, e])));
+for (const [n, e] of res) console.log(e ? `✗ ${n}\n${e.stack}` : `✓ ${n}`);
+await browser.close(); server.close(); process.exit(res.some(r => r[1]) ? 1 : 0);

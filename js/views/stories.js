@@ -1,0 +1,78 @@
+// Krátké příběhy: seznam a editor sprintu s odpočtem.
+import { h, icon, num, wordsLabel, when, clock } from '../util.js';
+import { all, get, put, del } from '../store.js';
+import { storyToBook } from '../model.js';
+import { btn, iconBtn, menu, toast, dialog } from '../ui.js';
+import { createEditor } from '../editor.js';
+import { setTop, go, focusMode, saveBadge } from '../shell.js';
+import { exportDialog } from '../export.js';
+import { chime } from '../ambient.js';
+import { textStyleMenu } from './settings.js';
+
+const name = s => s.title || s.prompt?.items?.[0]?.text || s.prompt?.text || 'Příběh bez názvu';
+function toBook(s) { const b = storyToBook(s); toast('Příběh je teď první kapitolou nové knihy'); go(`kniha-${b.id}-editor`); }
+function remove(s, after) { del('stories', s.id); after(); toast('Příběh je smazaný', { label: 'Vrátit', run: () => { put('stories', s); after(); } }); }
+const options = (s, after) => [
+  { label: 'Proměnit v knihu', icon: 'book-plus', run: () => toBook(s) }, { label: 'Exportovat', icon: 'download', run: () => exportDialog('story', s) }, null,
+  { label: 'Smazat', icon: 'trash-2', danger: true, run: () => remove(s, after) }];
+
+export function storyRow(s, refresh) {
+  return h('article.story', h('a', { href: `#pribeh-${s.id}` }, h('strong', name(s)), h('small', `${wordsLabel(s.words)}, ${when(s.updatedAt)}${s.done ? '' : ', rozepsáno'}${s.bookId && get('books', s.bookId) ? ', proměněno v knihu' : ''}`)),
+    iconBtn('ellipsis', `Možnosti: ${name(s)}`, e => menu(e.currentTarget, options(s, refresh))));
+}
+export function stories(root, _, refresh) {
+  setTop({ title: 'Příběhy', actions: [btn('Nový sprint', 'dumbbell', () => go('posilovna'), 'primary')] });
+  const list = all('stories').sort((a, b) => b.updatedAt - a.updatedAt);
+  root.append(h('div.wrap', list.length ? h('div.rows', list.map(s => storyRow(s, refresh))) : h('div.empty', h('p', 'Každý sprint z posilovny se uloží sem. Ten první může mít klidně jen deset minut.'), btn('Do posilovny', 'dumbbell', () => go('posilovna'), 'primary'))));
+}
+
+export function story(root, [id]) {
+  const s = get('stories', id);
+  if (!s) return go('pribehy');
+  root.classList.add('fill');
+  const g = s.goal, live = !s.done && !!g;
+  let running = false, base = s.elapsed || 0, since = 0, reached = live && progress() >= 1, tick = 0;
+  function elapsed() { return base + (running ? (Date.now() - since) / 1000 : 0); }
+  function progress() { return !g ? 0 : g.type === 'time' ? elapsed() / (g.value * 60) : s.words / g.value; }
+  const bank = () => { base = elapsed(); since = Date.now(); s.elapsed = Math.round(base); };
+
+  const ed = createEditor({ html: s.html, label: 'Text příběhu', placeholder: live ? 'Piš. Neopravuj, jen piš…' : 'Pokračuj v příběhu…', forwardOnly: () => s.forward && live && !s.done,
+    onChange: ({ html, words }) => { s.html = html; s.words = words; put('stories', s); if (live && !running && !s.done && !paused) { run(true); if (innerWidth < 600) root.querySelector('.prompt')?.removeAttribute('open'); } meter(); } });
+  let paused = false;
+  const time = h('b.time'), bar = h('i'), info = h('span'), counts = h('span.counts'), pauseB = iconBtn('play', 'Spustit čas', () => run(!running));
+  function run(on) { if (on === running) return; if (on) { since = Date.now(); running = true; paused = false; tick = setInterval(second, 1000); } else { bank(); running = false; paused = true; clearInterval(tick); put('stories', s); } pauseB.replaceChildren(icon(on ? 'pause' : 'play')); pauseB.title = on ? 'Pozastavit čas' : 'Spustit čas'; pauseB.setAttribute('aria-label', pauseB.title); meter(); }
+  function second() { meter(); if (Math.round(elapsed()) % 5 === 0) { bank(); put('stories', s); } }
+  function meter() {
+    counts.replaceChildren(h('b', wordsLabel(s.words)), s.elapsed > 30 && s.words ? `, ${num(s.words / (elapsed() / 60))} za minutu` : '');
+    if (!live) return;
+    const p = progress(); bar.style.width = Math.min(100, p * 100) + '%';
+    if (g.type === 'time') { const left = g.value * 60 - elapsed(); time.textContent = left >= 0 ? clock(left) : '+' + clock(-left); info.textContent = running ? 'zbývá' : paused ? 'pozastaveno' : 'čas se spustí s prvním písmenem'; if (left < 0) info.textContent = 'navíc'; }
+    else { time.textContent = `${num(s.words)} / ${num(g.value)}`; info.textContent = `slov, ${clock(elapsed())}`; }
+    if (p >= 1 && !reached) { reached = true; chime(); toast('Cíl splněn! Klidně dopiš myšlenku.', { label: 'Dokončit', run: finish }, 12000); }
+  }
+  function finish() {
+    ed.flush(); if (running) run(false);
+    if (!s.words) return toast('Nejdřív něco napiš, stačí jedna věta.');
+    s.done = true; s.doneAt = Date.now(); put('stories', s); focusMode(false);
+    const wpm = s.elapsed > 10 ? Math.round(s.words / (s.elapsed / 60)) : 0, ok = progress() >= 1;
+    dialog(ok ? 'Hotovo, cíl splněn' : 'Hotovo', close => [
+      h('div.result', h('div', h('b', num(s.words)), 'slov'), h('div', h('b', clock(s.elapsed)), 'minut'), wpm > 0 && h('div', h('b', num(wpm)), 'slov za minutu')),
+      h('label.field', 'Pojmenuj příběh', h('input', { value: s.title, placeholder: 'Název (nepovinné)', autofocus: true, oninput: e => { s.title = e.target.value.trim(); put('stories', s); } })),
+      h('button.btn.primary.big.full', { type: 'button', onclick: () => { close('kniha'); toBook(s); } }, icon('book-plus', 20), 'Proměnit v knihu'),
+      h('div.dlg-foot', btn('Exportovat', 'download', () => { close('export'); go('pribehy'); exportDialog('story', s); }), btn('Ještě upravit', 'pencil', () => { close('edit'); rerender(); }), btn('Další zadání', 'dumbbell', () => { close('dalsi'); go('posilovna'); }))]).then(v => { if (!v && location.hash.includes(id)) go('pribehy'); });
+  }
+  const rerender = () => { cleanup(); root.replaceChildren(); cleanup = story(root, [id]); };
+
+  setTop({ title: h('input.top-title', { value: s.title, placeholder: 'Příběh bez názvu', 'aria-label': 'Název příběhu', oninput: e => { s.title = e.target.value.trim(); put('stories', s); } }),
+    actions: [live ? btn('Dokončit', 'flag', finish, 'primary') : btn('Proměnit v knihu', 'book-plus', () => { ed.flush(); toBook(s); }, 'primary'), iconBtn('ellipsis', 'Další možnosti', e => { ed.flush(); menu(e.currentTarget, options(s, () => go('pribehy'))); })] });
+  const p = s.prompt;
+  root.append(h('div.sprint',
+    p && h('details.prompt', { open: true }, h('summary', icon('pin', 15), `Zadání${p.genre && p.genre !== 'Mix' ? `, ${p.genre}` : ''}`), h('div.prompt-items', (p.items || []).map(i => h('p', h('small', i.label), i.text)), p.text && h('p', p.text), p.limit && h('p.lim', h('small', 'Závaží'), p.limit))),
+    live && h('div.meter', time, info, h('div.bar', { role: 'progressbar', 'aria-label': 'Postup sprintu' }, bar), pauseB),
+    h('div.ed-bar', ed.toolbar, h('div.ed-bar-end', iconBtn('type', 'Vzhled textu', textStyleMenu), iconBtn('maximize-2', 'Režim soustředění (F9)', () => { focusMode(true); ed.focus(false); }))),
+    h('div.page-scroll', { onclick: e => { if (e.target === e.currentTarget) ed.focus(); } }, h('div.page', ed.el)),
+    h('div.status', counts, saveBadge())));
+  meter(); ed.focus();
+  let cleanup = () => { clearInterval(tick); if (running) { bank(); running = false; } ed.destroy(); if (get('stories', id)) { if (live && !s.words && !s.done && !location.hash.includes(id)) del('stories', id); else if (live && !s.done) put('stories', s); } root.classList.remove('fill'); };
+  return () => cleanup();
+}

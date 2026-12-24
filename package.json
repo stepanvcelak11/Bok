@@ -1,0 +1,11 @@
+{
+  "name": "pismak",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node tools/serve.mjs",
+    "sw": "node tools/build-sw.mjs",
+    "test": "node tools/build-sw.mjs --check && node tests/smoke.mjs"
+  }
+}

@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<title>Písmák</title>
+<meta name="claude:search" content="Aplikace pro spisovatele v češtině: editor knih s kapitolami a scénami, karty postav a míst, časová osa, myšlenková mapa a posilovna s generátorem zadání a sprinty na čas. Modrobílé rozhraní ve stylu Scriveneru nebo Notionu, světlý i tmavý režim.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="description" content="Písmák je dílna na psaní knih a posilovna pro představivost. Funguje offline.">
+<meta name="theme-color" content="#f5f5f3">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Písmák">
+<script>
+// režim nastavit před prvním vykreslením, aby obrazovka neblikla
+{ let t = 'system'; try { t = localStorage['pismak:theme'] || t; } catch {}
+  const h = document.documentElement;
+  h.dataset.mode = t !== 'system' ? t : h.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); }
+</script>
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/views.css">
+<link rel="stylesheet" href="css/print.css" media="print">
+</head>
+<body>
+<div id="app">
+  <aside id="side" aria-label="Hlavní navigace">
+    <div class="brand"><img src="icons/icon.svg" alt="" width="28" height="28"><strong>Písmák</strong><button class="icon-btn" id="side-close" type="button" title="Skrýt panel" aria-label="Skrýt panel">«</button></div>
+    <nav id="nav"></nav>
+    <div id="player"></div>
+  </aside>
+  <div id="scrim"></div>
+  <div id="main">
+    <header id="top"></header>
+    <main id="view"><p class="boot">Otevírám Písmáka…</p></main>
+  </div>
+</div>
+<div id="focus-ui"><button type="button" id="focus-sound" title="Zvuky na pozadí" aria-label="Zvuky na pozadí"></button><button type="button" id="focus-exit">Ukončit soustředění</button></div>
+<div id="toasts" aria-live="polite"></div>
+<div id="print" aria-hidden="true"></div>
+<noscript>Písmák potřebuje zapnutý JavaScript.</noscript>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
