@@ -33,7 +33,12 @@ function compute(key) {
   } catch { worker = null; }
   return Promise.resolve(render(key));
 }
-const load = key => cache[key] ??= compute(key).then(([l, r]) => { const b = ctx.createBuffer(2, l.length, RATE); b.copyToChannel(l, 0); b.copyToChannel(r, 1); return b; });
+const load = key => {
+  const c = cache[key] ??= compute(key).then(([l, r]) => { const b = ctx.createBuffer(2, l.length, RATE); b.copyToChannel(l, 0); b.copyToChannel(r, 1); return b; });
+  delete cache[key]; cache[key] = c; // naposledy použité na konec
+  const idle = Object.keys(cache).filter(k => !active.has(k)); idle.slice(0, -3).forEach(k => delete cache[k]); // hotové zvuky berou desítky MB, v paměti zůstanou jen tři nehrající
+  return c;
+};
 const isMusic = key => SOUNDS.find(s => s.key === key)?.group === 'Hudba';
 async function start(key) {
   if (playing.has(key)) return;
@@ -50,12 +55,16 @@ function stop(key) {
   playing.delete(key); if (!p.src) return;
   if (isMusic(key) && !active.has(key)) delete cache[key]; // příště zazní nová skladba
   p.g.gain.cancelScheduledValues(ctx.currentTime); p.g.gain.setValueAtTime(p.g.gain.value, ctx.currentTime); p.g.gain.linearRampToValueAtTime(0, ctx.currentTime + .5);
-  p.src.stop(ctx.currentTime + .6);
+  p.src.stop(ctx.currentTime + .6); rest();
 }
+/** Když nic nehraje, zvukový výstup se uspí, ať nebere baterii. */
+let resting = 0;
+function rest(ms = 900) { clearTimeout(resting); resting = setTimeout(() => { if (!playing.size) ctx.suspend(); }, ms); }
 function ensure() {
   if (!ctx) {
     ctx = new (self.AudioContext || self.webkitAudioContext)(); master = ctx.createGain(); master.connect(ctx.destination); applyVolume();
-    document.addEventListener('visibilitychange', () => { if (!document.hidden && isPlaying) ctx.resume(); });
+    const wake = () => { if (isPlaying && ctx.state !== 'running') ctx.resume().catch(() => {}); }; // po hovoru nebo odpojení sluchátek
+    document.addEventListener('visibilitychange', () => document.hidden || wake()); addEventListener('pointerdown', wake, { passive: true });
   }
   if (isPlaying) try { navigator.audioSession.type = 'playback'; } catch {} // iPhone: hrát i s vypnutým vyzváněním
   ctx.resume();
@@ -66,7 +75,11 @@ export const level = key => settings().sounds?.[key] ?? (isMusic(key) ? .5 : .8)
 export function setLevel(key, v) { setSetting({ sounds: { ...settings().sounds, [key]: v } }); playing.get(key)?.g?.gain.setTargetAtTime(v, ctx.currentTime, .05); }
 /** Časovač vypnutí; 0 ho zruší. */
 let sleep = 0; export let sleepAt = 0;
-export function setSleep(min) { clearTimeout(sleep); sleepAt = min ? Date.now() + min * 6e4 : 0; if (min) sleep = setTimeout(() => { sleepAt = 0; if (isPlaying) playPause(); }, min * 6e4); }
+export function setSleep(min) { clearTimeout(sleep); sleepAt = min ? Date.now() + min * 6e4 : 0; if (min) sleep = setTimeout(() => {
+  sleepAt = 0; if (!isPlaying) return;
+  master.gain.setTargetAtTime(0, ctx.currentTime, 2.5); // usínání: pomalu ztichne
+  setTimeout(() => { if (isPlaying) playPause(); setTimeout(applyVolume, 700); }, 9000);
+}, min * 6e4); }
 export function setVolume(v) { setSetting({ volume: v }); applyVolume(); }
 const remember = () => active.size && setSetting({ mix: [...active] });
 /** Vlastní kombinace: uloží, co právě hraje, i s hlasitostmi. */
@@ -102,6 +115,7 @@ export function chime() {
       g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.09, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + 1.1);
       o.start(t); o.stop(t + 1.2);
     });
+    rest(2500);
   } catch {}
 }
 /** Kolik zvuků právě opravdu hraje (pro testy). */

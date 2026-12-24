@@ -62,5 +62,5 @@ export async function removeBook(b) {
 export default function books(root) {
   setTop({ title: 'Knihy', actions: [btn('Načíst rukopis', 'upload', () => importBook()), btn('Nová kniha', 'plus', createBook, 'primary')] });
   const list = all('books').sort((a, b) => bookTouched(b) - bookTouched(a));
-  root.append(h('div.wrap', h('div.shelf.big', list.map(bookCover), h('button.cover.add', { type: 'button', onclick: createBook }, icon('plus', 26), 'Nová kniha')), h('p.muted.gym-foot', 'Máš něco rozepsaného? „Načíst rukopis“ převezme .docx, .md i .txt a sám ho rozdělí na kapitoly.')));
+  root.append(h('div.wrap', h('div.shelf.big', list.map(bookCover), h('button.cover.add', { type: 'button', onclick: createBook }, icon('plus', 26), 'Nová kniha')), h('p.muted.gym-foot', 'Máš něco rozepsaného jinde? ', h('button.link', { type: 'button', onclick: () => importBook() }, 'Načíst rukopis'), ' převezme .docx, .md i .txt a rozdělí ho na kapitoly.')));
 }

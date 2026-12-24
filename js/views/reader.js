@@ -34,6 +34,7 @@ export default function reader(root, [id]) {
     iconBtn('timer', 'Rychlost předčítání', e => menu(e.currentTarget, [.8, 1, 1.2, 1.5].map(x => ({ label: `Rychlost ${num(x * 100)} %`, icon: x === rate ? 'check' : 'volume-2', run: () => { rate = x; if (on) start(at); } })))),
     iconBtn('list', 'Obsah', e => menu(e.currentTarget, b.chapters.map(c => ({ label: c.title, icon: 'book-open', run: () => text.querySelector(`[data-c="${c.id}"]`).scrollIntoView() })))),
     iconBtn('type', 'Vzhled textu', textStyleMenu), btn('Zpět do knihy', 'feather', () => go(`kniha-${id}-editor`))] });
+  if (!text.textContent.replace(/\s/g, '') || !b.chapters.some(c => c.scenes.some(x => get('scenes', x)?.words))) text.append(h('p.muted.none', 'Zatím tu není co číst. Jakmile něco napíšeš, najdeš to tady vysázené jako v knize.'));
   root.classList.add('fill'); root.append(h('div.reader', h('div.bar.read-bar', bar), scroll));
   let f = 0; try { f = +localStorage[key] || 0; } catch {} scroll.scrollTop = f * (scroll.scrollHeight - scroll.clientHeight);
   return () => { stop(); root.classList.remove('fill'); };

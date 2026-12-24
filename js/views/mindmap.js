@@ -90,7 +90,7 @@ export default function mindmap(root, b, sub, refresh) {
       ...(n ? [h('i.sep'), ...Array.from({ length: COLORS }, (_, i) => h('button.sw', { type: 'button', data: { c: i }, 'aria-label': `Barva ${i + 1}`, 'aria-pressed': String((n.color || 0) === i), onclick: () => { n.color = i; save(); draw(); } })),
         iconBtn('git-branch', 'Navázat nápad (Tab)', () => { const c = addAt(free(n)); connect(n.id, c.id); lines(); }), iconBtn('pencil', 'Upravit text (Enter)', () => editNode(n.id)), iconBtn('link', 'Propojit s jinou kartičkou', () => { linkFrom = n.id; draw(); }), iconBtn('trash-2', 'Smazat (Delete)', remove)] : []),
       ...(e ? [h('i.sep'), btn('Popsat čáru', 'pencil', () => labelEdge(e)), iconBtn('trash-2', 'Smazat čáru (Delete)', remove)] : []));
-    hint.textContent = linkFrom ? 'Klepni na kartičku, se kterou ji chceš propojit.' : m.nodes.length ? '' : 'Dvojklikem kamkoli na plochu přidáš první nápad.';
+    hint.textContent = linkFrom ? 'Klepni na kartičku, se kterou ji chceš propojit.' : m.nodes.length ? '' : matchMedia('(pointer: coarse)').matches ? 'Přidej první nápad tlačítkem Nápad.' : 'Dvojklikem kamkoli na plochu přidáš první nápad.';
   }
 
   /* ---------- úpravy ---------- */
