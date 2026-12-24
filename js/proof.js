@@ -11,9 +11,9 @@ const B = '(?<![\\p{L}\\p{N}])', E = '(?![\\p{L}\\p{N}])';
 const TYPOS = [
   ['aby jsme', 'abychom'], ['aby jste', 'abyste'], ['aby jsem', 'abych'], ['kdyby jsme', 'kdybychom'], ['kdyby jste', 'kdybyste'], ['kdyby jsem', 'kdybych'], ['by jsme', 'bychom'], ['by jste', 'byste'], ['by jsem', 'bych'],
   ['vyjímk(\\p{L}*)', 'výjimk$1'], ['výjímk(\\p{L}*)', 'výjimk$1'], ['výjmečn(\\p{L}*)', 'výjimečn$1'], ['vyjímečn(\\p{L}*)', 'výjimečn$1'], ['výjímečn(\\p{L}*)', 'výjimečn$1'],
-  ['standart(\\p{L}*)', 'standard$1'], ['na?schledanou', 'na shledanou'], ['nashledanou', 'na shledanou'], ['přijmení', 'příjmení'], ['příjmout', 'přijmout'], ['ztížnost(\\p{L}*)', 'stížnost$1'], ['ztěžova(\\p{L}*) si', 'stěžova$1 si'],
-  ['zčistajasna', 'zčistajasna'], ['z ničeho nic', 'zničehonic'], ['v celku', 'vcelku'], ['odjakživa', 'odjakživa'], ['napříkald', 'například'], ['protoze', 'protože'], ['kdyz', 'když'], ['bez tak', 'beztak'], ['po té co', 'poté co'], ['úplne', 'úplně'], ['tydle', 'tyhle'], ['mužů by', 'mužů by'], ['pernamentn(\\p{L}*)', 'permanentn$1'], ['rozumněj(\\p{L}*)', 'rozuměj$1'], ['zapoměl(\\p{L}*)', 'zapomněl$1'], ['zapoměn(\\p{L}*)', 'zapomen$1'], ['vzpoměl(\\p{L}*)', 'vzpomněl$1'], ['připoměl(\\p{L}*)', 'připomněl$1'], ['uvědoměl(\\p{L}*) si', 'uvědomil$1 si'], ['tchýňe', 'tchyně'], ['dyť', 'vždyť'],
-].filter(([a, b]) => a !== b).map(([a, b]) => [new RegExp(B + a.replace(/ /g, '\\s+') + E, 'giu'), b]);
+  ['standart(n\\p{L}*)', 'standard$1'], ['na?schledanou', 'na shledanou'], ['nashledanou', 'na shledanou'], ['přijmení', 'příjmení'], ['příjmout', 'přijmout'], ['ztížnost(\\p{L}*)', 'stížnost$1'],
+  ['napříkald', 'například'], ['protoze', 'protože'], ['kdyz', 'když'], ['po té co', 'poté co'], ['úplne', 'úplně'], ['pernamentn(\\p{L}*)', 'permanentn$1'], ['zapoměl(\\p{L}*)', 'zapomněl$1'], ['zapoměn(\\p{L}*)', 'zapomen$1'], ['vzpoměl(\\p{L}*)', 'vzpomněl$1'], ['připoměl(\\p{L}*)', 'připomněl$1'], ['uvědoměl(\\p{L}*) si', 'uvědomil$1 si'], ['tchýňe', 'tchyně'],
+].map(([a, b]) => [new RegExp(B + a.replace(/ /g, '\\s+') + E, 'giu'), b]);
 const ABBR = new Set('např atd apod tj tzv resp mj aj popř př tzn cca kap str čl odst sv ul nám tř č p s r l st ml dr mgr ing prof doc mudr judr phdr bc hod min sek kč tis mil mld'.split(' '));
 /** Slova, po kterých se čárka před spojkou nepíše (nebo o ní rozhoduje smysl). */
 const NO_COMMA = new Set('a i ani nebo či ale jen jenom hlavně zvlášť zejména právě možná snad teprve pouze jako asi už až než místo prý tak takže dokonce třeba například obzvlášť totiž jenže zrovna i že když kdyby aby protože ať co kde kdo jak proč proto přesto tím zatímco pokud s se si v ve na za po pro bez vždy vždycky pokaždé leda ledaže jenom alespoň aspoň samozřejmě jistě určitě ovšem bohužel naštěstí škoda ne ano no však dobře'.split(' '));
@@ -35,7 +35,7 @@ export function check(blocks) {
     each(/(?<!\.)\.{3}(?!\.)/g, m => add('chyby', 'Typografie', bi, m.index, 3, 'Tři tečky patří do jednoho znaku', '…'));
     each(/(?<=\S) (-|--) (?=\S)/g, m => add('chyby', 'Typografie', bi, m.index, m[0].length, 'Mezi slova patří pomlčka', ' – '));
     each(/"/g, m => add('chyby', 'Typografie', bi, m.index, 1, 'České uvozovky', !m.index || /[\s(\[–—„]/.test(t[m.index - 1]) ? '„' : '“'));
-    each(/(\p{L}+)\. +(\p{Ll})(?=\p{L})/gu, m => { if (m[1].length > 2 && !ABBR.has(m[1].toLowerCase())) add('chyby', 'Velké písmeno', bi, m.index + m[0].length - 1, 1, 'Po tečce začíná věta velkým písmenem', m[2].toUpperCase()); });
+    each(/(\p{L}+)\. +(\p{Ll})(?=\p{L})/gu, m => { if (m[1].length > 2 && !ABBR.has(m[1].toLowerCase()) && !/^[IVXLCDM]+$/.test(m[1])) add('chyby', 'Velké písmeno', bi, m.index + m[0].length - 1, 1, 'Po tečce začíná věta velkým písmenem', m[2].toUpperCase()); });
     const open = (t.match(/„/g) || []).length, close = (t.match(/“/g) || []).length;
     if (open !== close && !t.includes('"')) { const at = open > close ? t.lastIndexOf('„') : t.indexOf('“'); add('chyby', 'Uvozovky', bi, at, 1, open > close ? 'Uvozovky se otevřou, ale nezavřou' : 'Uvozovky se zavřou, ale neotevřou'); }
     /* pravděpodobně chybí čárka */

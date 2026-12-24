@@ -44,7 +44,8 @@ async function connect(ms) {
 }
 /** Vyhodí chybu, když data existují, ale nejdou přečíst. Nikdy se nesmí tvářit, že je aplikace prázdná. */
 export async function load() {
-  let had; try { had = localStorage['pismak:idb']; } catch {}
+  let had = false;
+  try { const k = Object.keys(localStorage); had = k.includes('pismak:idb') || k.some(x => x.startsWith('pismak:')) && !k.some(x => x.startsWith(LS)); } catch {}
   for (let i = 0; ; i++) {
     try {
       await connect(8000);
@@ -61,6 +62,7 @@ export async function load() {
   }
   loadLocal();
   replayJournal();
+  if (replayed.length && !dirty.size) replayed.splice(0).forEach(k => localStorage.removeItem(k));
   addEventListener('pagehide', park);
   document.addEventListener('visibilitychange', () => document.hidden && park());
   if (channel) channel.onmessage = ({ data }) => {
@@ -73,11 +75,12 @@ export async function load() {
 function loadLocal() {
   try {
     const keys = Object.keys(localStorage).filter(k => k.startsWith(LS));
-    for (const k of keys) { const o = JSON.parse(localStorage[k]), s = k.slice(LS.length).split('/')[0], cur = db[s]?.get(o.id); if (db[s] && (!cur || (o.updatedAt || 0) > (cur.updatedAt || 0))) { db[s].set(o.id, o); if (idb) mark(s, o.id, o); } }
+    for (const k of keys) { const o = JSON.parse(localStorage[k]), s = k.slice(LS.length).split('/')[0], cur = db[s]?.get(o.id); if (db[s] && !(cur && s === 'settings') && (!cur || (o.updatedAt || 0) > (cur.updatedAt || 0))) { db[s].set(o.id, o); if (idb) mark(s, o.id, o); } }
     if (idb && keys.length) flush().then(() => { if (status.state === 'saved') keys.forEach(k => localStorage.removeItem(k)); });
   } catch (e) { console.warn('Náhradní úložiště nejde přečíst', e); }
 }
 
+const replayed = []; // odložené texty se smažou, až jsou bezpečně zapsané
 function replayJournal() {
   try {
     for (const k of Object.keys(localStorage)) if (k.startsWith(JOURNAL)) {
@@ -86,7 +89,7 @@ function replayJournal() {
         if (o && (!cur || (o.updatedAt || 0) >= (cur.updatedAt || 0))) { db[s].set(id, o); mark(s, id, o); }
         else if (!o) { db[s].delete(id); mark(s, id, null); }
       }
-      localStorage.removeItem(k);
+      replayed.push(k);
     }
   } catch (e) { console.warn('Žurnál se nepodařilo přehrát', e); }
 }
@@ -121,7 +124,7 @@ export async function flush() {
     await (idb ? writeIdb(batch) : writeLs(batch));
     channel?.postMessage([...batch.values()]);
     writing = null; status.error = null;
-    if (!dirty.size) { status.state = 'saved'; try { localStorage.removeItem(JOURNAL + tab); } catch {} }
+    if (!dirty.size) { status.state = 'saved'; try { [JOURNAL + tab, ...replayed.splice(0)].forEach(k => localStorage.removeItem(k)); } catch {} }
   } catch (e) {
     console.error('Uložení selhalo', e);
     writing = null; dirty = new Map([...batch, ...dirty]);
@@ -132,8 +135,8 @@ export async function flush() {
   if (dirty.size) timer ||= setTimeout(flush, 400);
 }
 async function writeIdb(batch) {
-  try { await tx(batch); }
-  catch (e) { if (e?.name === 'QuotaExceededError') throw e; await connect(5000); await tx(batch); } // spojení spadlo: otevřít znovu
+  try { await within(tx(batch), 15000); }
+  catch (e) { if (e?.name === 'QuotaExceededError') throw e; await connect(5000); await within(tx(batch), 15000); } // spojení spadlo: otevřít znovu
 }
 function tx(batch) {
   return new Promise((ok, no) => {

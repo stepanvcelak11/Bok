@@ -125,7 +125,7 @@ export function createEditor({ html, placeholder, label = 'Text', onChange, forw
     append(t) { el.focus(); caretEnd(); if (el.lastElementChild?.textContent.trim()) cmd('insertParagraph'); cmd('insertText', t); center2(); },
     get html() { return el.innerHTML; },
     /* pro korekturu: odstavce, oprava úseku, uložení po změně mimo klávesnici */
-    blocks: () => blocksOf(el), show,
+    blocks: () => { el.normalize(); return blocksOf(el); }, show,
     replace(r, t) { const n = r.startContainer; if (n === r.endContainer && n.nodeType === 3) n.replaceData(r.startOffset, r.endOffset - r.startOffset, t); else { r.deleteContents(); r.insertNode(document.createTextNode(t)); } el.normalize(); },
     touched: () => change(true),
     set, reveal, focus(end = true) { el.focus({ preventScroll: !end }); if (end) { caretEnd(); center2(); } },

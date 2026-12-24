@@ -154,6 +154,12 @@ const groups = {
     await p.click('.proof .chips >> text=Čárky'); await p.locator('.proof-list >> text=Opravit').first().click(); await p.click('.proof-list >> text=Opravit'); assert.ok((await txt()).includes('přišel, abychom zapomněli. Věděl, že prší.')); await p.click('text=Vrátit opravy'); assert.ok((await txt()).includes('aby jsme zapoměli. Věděl že')); await p.click('.proof .chips >> text=Chyby'); await p.locator('.proof-list >> text=Ukázat').nth(1).click(); assert.equal(await p.evaluate(() => String(getSelection())), 'aby jsme');
     await p.keyboard.press('F7'); await p.locator('.proof-list >> text=Nechat být').first().click(); assert.equal(await p.locator('.proof-list article').count(), 2); await p.click('.proof-list >> text=Opravit'); await p.click('.proof >> text=Hotovo'); await p.waitForTimeout(500); await p.reload(); await p.waitForSelector('.prose'); assert.ok((await txt()).includes('Přišel přišel abychom'));
   },
+  async 'korektura neopravuje správné tvary'(p, t) {
+    const n = await p.evaluate(async () => (await import('./js/proof.js')).check(['Mluvil rozumněji než jindy a rozumnější nápad neměl nikdo.', 'Vlála tam standarta a pod standartou stál bez tak velkých bot.', '„Dyť to říkám,“ zabručel. Karel XIV. byl z ničeho nic pryč.', 'V celku to dávalo smysl, i po částech.']).filter(x => x.group === 'chyby').map(x => x.msg)); assert.deepEqual(n, []);
+    // opravy v textu rozděleném na víc uzlů
+    await t.open(`kniha-${await t.bookId()}-editor`); await p.evaluate(() => { const e = document.querySelector('.prose'); e.innerHTML = '<p></p>'; const q = e.firstChild; q.append('Aby jsme  šli', ' domů , musíme', ' jít  hned . ', 'Bylo  to tak.'); const b = document.createElement('b'); b.textContent = ' Vyjímka  je tu.'; q.append(b); e.dispatchEvent(new InputEvent('input', { bubbles: true })); }); await p.waitForTimeout(300);
+    await p.keyboard.press('F7'); await p.click('text=Opravit najednou'); assert.equal((await p.locator('.prose').innerText()).trim(), 'Abychom šli domů, musíme jít hned. Bylo to tak. Výjimka je tu.');
+  },
   async 'bezpečí dat'(p, t) {
     const id = await t.bookId(); await t.open(`kniha-${id}-editor`); await p.click('.prose'); await p.keyboard.press('Control+End');
     // systém odpojí databázi za běhu
