@@ -2,7 +2,7 @@
 import { h, icon, countWords, plain, sanitize, textToHtml, debounce } from './util.js';
 import { settings, onBeforeFlush } from './store.js';
 import { credit } from './model.js';
-import { ranges } from './views/find.js';
+import { ranges, blocksOf } from './views/find.js';
 
 const cmd = (c, v) => document.execCommand(c, false, v);
 
@@ -30,7 +30,9 @@ export function createEditor({ html, placeholder, label = 'Text', onChange, forw
   const later = debounce(commit, 150);
   /** Označí n-tý nález a posune se k němu. */
   const reveal = (re, n) => {
-    const list = ranges(el, re), r = list[n] || list[0]; if (!r) return;
+    const list = ranges(el, re), r = list[n] || list[0]; if (r) show(r, list);
+  };
+  const show = (r, list = [r]) => {
     if (self.Highlight && CSS.highlights) { CSS.highlights.set('nalez', new Highlight(...list)); setTimeout(() => CSS.highlights.delete('nalez'), 6000); }
     const s = getSelection(); el.focus({ preventScroll: true }); s.removeAllRanges(); s.addRange(r);
     const box = el.closest('.page-scroll'), a = r.getBoundingClientRect(), b = box.getBoundingClientRect(); box.scrollTop += a.top - b.top - b.height / 3;
@@ -121,6 +123,11 @@ export function createEditor({ html, placeholder, label = 'Text', onChange, forw
     get text() { return plain(el); },
     /** Vloží text jako nový odstavec na konec a nechá za ním kurzor. */
     append(t) { el.focus(); caretEnd(); if (el.lastElementChild?.textContent.trim()) cmd('insertParagraph'); cmd('insertText', t); center2(); },
+    get html() { return el.innerHTML; },
+    /* pro korekturu: odstavce, oprava úseku, uložení po změně mimo klávesnici */
+    blocks: () => blocksOf(el), show,
+    replace(r, t) { const n = r.startContainer; if (n === r.endContainer && n.nodeType === 3) n.replaceData(r.startOffset, r.endOffset - r.startOffset, t); else { r.deleteContents(); r.insertNode(document.createTextNode(t)); } el.normalize(); },
+    touched: () => change(true),
     set, reveal, focus(end = true) { el.focus({ preventScroll: !end }); if (end) { caretEnd(); center2(); } },
     flush: () => later.flush(),
     destroy() { later.flush(); off(); document.removeEventListener('selectionchange', refresh); },

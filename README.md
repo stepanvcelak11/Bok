@@ -46,6 +46,7 @@ js/synth.js           výpočet zvuků a hudby (běží v synth-worker.js)
 js/export.js          txt, md, PDF, Word, e-kniha
 js/office.js          zápis .docx a .epub, načtení .docx, .md, .txt
 js/craft.js           otázky průvodce, stavby povídek, lekce, dílna nápadů
+js/proof.js           pravidla korektury češtiny
 js/analysis.js        rozbor rukopisu
 js/scenery.js         krajina na nástěnce
 js/covers.js          motivy obálek knih

@@ -10,17 +10,19 @@ export const findIn = q => { pending = q; };
 export const takeFind = () => { const q = pending; pending = ''; return q; };
 
 export const searchRe = (q, cs, whole) => { const e = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+'); return new RegExp(whole ? `(?<![\\p{L}\\p{N}])${e}(?![\\p{L}\\p{N}])` : e, cs ? 'gu' : 'giu'); };
-/** Projde textové uzly odstavce po odstavci a vrátí Range každého nálezu. */
-export function ranges(root, re) {
+/** Odstavce s textem a převodem pozice v textu na Range. */
+export function blocksOf(root) {
   const out = [], blocks = [...root.querySelectorAll('p, h2, h3, li, blockquote')].filter(x => !x.querySelector('p, li, blockquote'));
   for (const b of blocks.length ? blocks : [root]) {
     const nodes = [], w = document.createTreeWalker(b, NodeFilter.SHOW_TEXT); let t = '';
     while (w.nextNode()) { nodes.push([t.length, w.currentNode]); t += w.currentNode.data; }
     const at = (i, end) => { let n = nodes[0]; for (const x of nodes) if (end ? x[0] < i : x[0] <= i) n = x; return [n[1], i - n[0]]; };
-    for (const m of t.matchAll(re)) if (m[0]) { const r = (root.ownerDocument || document).createRange(); r.setStart(...at(m.index, false)); r.setEnd(...at(m.index + m[0].length, true)); out.push(r); }
+    if (t) out.push({ text: t, range(from, to) { const r = (root.ownerDocument || document).createRange(); r.setStart(...at(from, false)); r.setEnd(...at(to, true)); return r; } });
   }
   return out;
 }
+/** Vrátí Range každého nálezu. */
+export const ranges = (root, re) => blocksOf(root).flatMap(b => [...b.text.matchAll(re)].filter(m => m[0]).map(m => b.range(m.index, m.index + m[0].length)));
 
 /** onOpen(scéna, regulární výraz, pořadí nálezu), onChange() po nahrazení */
 export function findDialog(b, start, { onOpen, onChange }) {
