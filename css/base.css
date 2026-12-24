@@ -48,7 +48,7 @@ kbd { font: 500 12px var(--sans); border: 1px solid var(--line); border-radius: 
 .boot { padding: 48px; color: var(--muted) }
 
 /* ---------- barva aplikace a papír ---------- */
-:root { --paper: var(--bg); --blue: #2f55d4; --gold: #c98a00; --rose: #c43d6b; --green: #1f8a5b; --violet: #7a4cc0; --orange: #cf5a1c; --teal: #0e7f8c }
+:root { --paper: var(--bg); --blue: #2f55d4; --gold: #946200; --rose: #c43d6b; --green: #1f8a5b; --violet: #7a4cc0; --orange: #b84c12; --teal: #0e7f8c }
 [data-mode=dark] { --blue: #8ea4ff; --gold: #f0c645; --rose: #ff8fb0; --green: #6fd0a0; --violet: #c0a1ff; --orange: #ffa470; --teal: #6fcfdb }
 [data-accent=malina] { --accent: #b4235a; --accent-ink: #9c1c4c; --soft: #fde7ee } [data-accent=les] { --accent: #0f6b4f; --accent-ink: #0c5a42; --soft: #e0f3ea } [data-accent=svestka] { --accent: #6b3aa0; --accent-ink: #5c2f8d; --soft: #f0e7fb } [data-accent=med] { --accent: #a34a14; --accent-ink: #8c3d0e; --soft: #fbeade } [data-accent=grafit] { --accent: #33363f; --accent-ink: #33363f; --soft: #e9eaee }
 [data-mode=dark][data-accent=malina] { --accent: #ff93b5; --accent-ink: #ffb0c9; --soft: #4a1f31; --on-accent: #3a0a1e } [data-mode=dark][data-accent=les] { --accent: #6fd3a8; --accent-ink: #93e2c0; --soft: #173a2d; --on-accent: #06281b } [data-mode=dark][data-accent=svestka] { --accent: #c6a4ff; --accent-ink: #d8c0ff; --soft: #382656; --on-accent: #220c45 } [data-mode=dark][data-accent=med] { --accent: #ffab78; --accent-ink: #ffc39e; --soft: #48291a; --on-accent: #371403 } [data-mode=dark][data-accent=grafit] { --accent: #cfd2db; --accent-ink: #dfe1e8; --soft: #34373f; --on-accent: #1a1b1f }
@@ -64,7 +64,7 @@ kbd { font: 500 12px var(--sans); border: 1px solid var(--line); border-radius: 
 #nav { flex: 1; display: flex; flex-direction: column; gap: 1px }
 #nav > a, .search-btn { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 9px; border-radius: 6px; color: var(--ink); font-weight: 500 }
 #nav a .ic { color: var(--c, var(--muted)) }
-[data-nav=nastenka] { --c: var(--blue) } [data-nav=knihy] { --c: var(--green) } [data-nav=posilovna] { --c: var(--gold) } [data-nav=pribehy] { --c: var(--rose) } [data-nav=napady] { --c: var(--orange) } [data-nav=statistiky] { --c: var(--violet) } [data-nav=nastaveni] { --c: var(--muted) }
+[data-nav=nastenka] { --c: var(--blue) } [data-nav=knihy] { --c: var(--green) } [data-nav=posilovna] { --c: #b47d00 } [data-nav=pribehy] { --c: var(--rose) } [data-nav=napady] { --c: #d4601f } [data-nav=statistiky] { --c: var(--violet) } [data-nav=nastaveni] { --c: var(--muted) }
 #nav a:hover, .search-btn:hover { background: var(--hover) }
 #nav > a[aria-current=page] { background: var(--soft); color: var(--accent-ink) } 
 .search-btn { border: 1px solid var(--line); background: var(--bg); color: var(--muted); margin-bottom: 8px; font-weight: 400 } .search-btn kbd { margin-left: auto; border: 0 }
@@ -191,3 +191,11 @@ dialog.palette { margin-top: 9vh; width: min(620px, calc(100vw - 24px)) } .palet
 
 @media (prefers-reduced-motion: no-preference) { #view > * { animation: vstup .22s ease-out } @keyframes vstup { from { opacity: 0; transform: translateY(5px) } } .btn:active, .icon-btn:active, .chips button:active { transform: scale(.97) } }
 ::highlight(nalez) { background-color: #ffd94a; color: #221c00 }
+[data-mode=dark] [data-nav=posilovna] { --c: var(--gold) } [data-mode=dark] [data-nav=napady] { --c: var(--orange) }
+/* výřez displeje na šířku */
+#app, #tabbar { padding-inline: env(safe-area-inset-left) env(safe-area-inset-right) }
+.segmented button { white-space: nowrap }
+@media (pointer: coarse) { .sec-head a, button.link { padding-block: 10px; margin-block: -10px } }
+@media (max-width: 350px) { #tabbar > * { font-size: 11.5px } .btn { padding-inline: 11px } .sec-head { flex-wrap: wrap } }
+/* telefon na šířku: místo patří textu */
+@media (max-width: 820px) and (max-height: 430px) { #tabbar > * { min-height: 44px; font-size: 0; gap: 0 } #fab { bottom: calc(58px + var(--dole)) !important } .status { display: none } .page { padding-top: 14px } #top { min-height: calc(44px + env(safe-area-inset-top)) } }

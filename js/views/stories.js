@@ -25,7 +25,7 @@ export function storyRow(s, refresh) {
   return h('article.story', h('a', { href: `#pribeh-${s.id}` }, h('strong', name(s)), h('small', `${wordsLabel(s.words)}, ${when(s.updatedAt)}${s.done ? '' : ', rozepsáno'}${s.bookId && get('books', s.bookId) ? ', proměněno v knihu' : ''}`)),
     iconBtn('ellipsis', `Možnosti: ${name(s)}`, e => menu(e.currentTarget, options(s, refresh))));
 }
-const HUES = { Fantasy: 'violet', 'Sci-Fi': 'teal', Detektivka: 'blue', Horor: 'rose', Drama: 'orange', Romance: 'rose' };
+const HUES = { Fantasy: 'violet', 'Sci-Fi': 'teal', Detektivka: 'blue', Horor: 'rose', Drama: 'orange', Romance: 'rose', Pohádka: 'green', Humor: 'gold' };
 function storyCard(s, refresh) {
   const t = textOf(s).trim().replace(/\s+/g, ' '), g = s.prompt?.genre && s.prompt.genre !== 'Mix' ? s.prompt.genre : '', part = s.goal?.type === 'words' && !s.done ? Math.min(100, s.words / s.goal.value * 100) : 0;
   return h('article.scard', { style: { '--c': `var(--${s.course !== undefined ? 'green' : HUES[g] || 'gold'})` } },

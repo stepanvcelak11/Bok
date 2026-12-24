@@ -11,7 +11,7 @@ export const ART = {
   les: ['Les', c(64, 146, 17, .8) + p([[24, 172, 40], [78, 164, 46], [132, 158, 50], [178, 176, 38]].map(a => tree(...a)).join('') + 'M0 240h200v50H0Z', .2) + p([[50, 192, 44], [108, 186, 48], [160, 194, 42]].map(a => tree(...a)).join('') + 'M0 262h200v28H0Z', .34)],
   zadny: ['Bez motivu', ''],
 };
-const BY_GENRE = { Fantasy: 'hory', 'Sci-Fi': 'hvezdy', Detektivka: 'mesto', Horor: 'dvere', Drama: 'vlny', Romance: 'kvety' };
+const BY_GENRE = { Fantasy: 'hory', 'Sci-Fi': 'hvezdy', Detektivka: 'mesto', Horor: 'dvere', Drama: 'vlny', Romance: 'kvety', Pohádka: 'hvezdy', Humor: 'vlny' };
 export const artOf = b => ART[b.art] ? b.art : BY_GENRE[b.genre] || 'les';
 export function coverArt(key) {
   const t = document.createElement('template');

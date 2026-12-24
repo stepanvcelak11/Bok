@@ -3,7 +3,7 @@ import { all, get, put, del, settings, events } from './store.js';
 import { uid, countWords, htmlText, textOf, dayKey, addDays, fold, sanitize } from './util.js';
 
 export const COLORS = ['#2440c4', '#0f6b62', '#b3261e', '#7a4b12', '#5b3a8c', '#1f2937', '#c2557a', '#c98a00'];
-export const GENRES = ['Fantasy', 'Sci-Fi', 'Detektivka', 'Horor', 'Drama', 'Romance'];
+export const GENRES = ['Fantasy', 'Sci-Fi', 'Detektivka', 'Horor', 'Drama', 'Romance', 'Pohádka', 'Humor'];
 export const SCENE_STATES = [['', 'Bez stavu'], ['napad', 'Nápad'], ['koncept', 'Koncept'], ['revize', 'Revize'], ['hotovo', 'Hotovo']];
 
 /* ---------- knihy ---------- */

@@ -70,8 +70,8 @@ const groups = {
     await p.waitForTimeout(600); await p.reload(); await p.waitForSelector('.node'); assert.deepEqual(await cnt(), [7, 8], 'mapa po reloadu');
   },
   async 'posilovna a proměna v knihu'(p, t) {
-    const db = await p.evaluate(async () => { const m = await import('./js/prompts.js'); return m.SLOTS.map(s => [Object.keys(m.PROMPTS[s.key]).length, ...Object.values(m.PROMPTS[s.key]).map(a => new Set(a).size)]); });
-    for (const [g, ...n] of db) { assert.equal(g, 6); assert.ok(n.every(x => x >= 7)); }
+    const db = await p.evaluate(async () => { const m = await import('./js/prompts.js'); const G = (await import('./js/model.js')).GENRES; return m.SLOTS.map(s => [Object.keys(m.PROMPTS[s.key]).join() === G.join(), ...Object.values(m.PROMPTS[s.key]).map(a => new Set(a).size)]); });
+    for (const [g, ...n] of db) { assert.ok(g, 'žánry sedí se zadáními'); assert.ok(n.length === 8 && n.every(x => x >= 12)); }
     await t.open('posilovna'); await p.click('.chips >> text=Horor'); const slot = i => p.locator('.slot p').nth(i).innerText();
     await p.locator('.slot [aria-label^=Zamknout]').first().click(); const [a, b] = [await slot(0), await slot(1)]; await p.click('text=Vygenerovat zadání'); assert.equal(await slot(0), a); assert.notEqual(await slot(1), b);
     await p.click('text=Na počet slov'); await p.fill('.custom input', '5'); await p.keyboard.press('Tab'); await p.click('text=Začít psát');
