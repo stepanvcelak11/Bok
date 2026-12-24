@@ -42,7 +42,7 @@ function trash(kind, title, items, place = {}) {
 const withSnaps = s => [['scenes', s], ...all('snapshots').filter(v => v.sceneId === s.id).map(v => ['snapshots', v])];
 export const trashBook = b => trash('Kniha', b.title, bookRecords(b));
 export const trashCard = c => trash('Karta', c.name || 'Bez názvu', [['cards', c]], { bookId: c.bookId });
-export const trashStory = s => trash('Příběh', s.title || 'Bez názvu', [['stories', s]]);
+export const trashStory = s => trash('Příběh', s.title || 'Bez názvu', [['stories', s], ...withSnaps(s).slice(1)]);
 export const trashIdea = i => trash('Nápad', i.text.slice(0, 60), [['ideas', i]]);
 export function trashScene(b, s) {
   const c = b.chapters.find(x => x.scenes.includes(s.id)), at = c.scenes.indexOf(s.id);
@@ -89,7 +89,7 @@ export function snapshot(scene, reason) {
   const list = snapshots(scene.id);
   if (!scene.html || list[0]?.html === scene.html) return false;
   put('snapshots', { id: uid(), sceneId: scene.id, html: scene.html, words: scene.words, at: Date.now(), reason });
-  list.slice(24).forEach(s => del('snapshots', s.id));
+  list.filter(v => v.reason !== 'ručně').slice(24).forEach(s => del('snapshots', s.id));
   return true;
 }
 export const snapshots = id => all('snapshots').filter(s => s.sceneId === id).sort((a, b) => b.at - a.at);

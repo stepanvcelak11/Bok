@@ -1,13 +1,14 @@
 // Krátké příběhy: seznam a editor sprintu s odpočtem.
 import { h, icon, num, wordsLabel, when, clock, textOf } from '../util.js';
 import { all, get, put, del } from '../store.js';
-import { storyToBook, trashStory, restoreTrash } from '../model.js';
+import { storyToBook, trashStory, restoreTrash, snapshot } from '../model.js';
 import { btn, iconBtn, menu, toast, dialog } from '../ui.js';
 import { createEditor } from '../editor.js';
 import { mixer, setTop, go, focusMode, saveBadge } from '../shell.js';
 import { exportDialog } from '../export.js';
 import { chime } from '../ambient.js';
 import { proofDialog } from './proof.js';
+import { versionsDialog, lossGuard, openVersion } from './versions.js';
 import { sparkDialog } from './spark.js';
 import { quickIdea } from './ideas.js';
 import { REVISION, COURSE } from '../craft.js';
@@ -48,8 +49,9 @@ export function story(root, [id]) {
   function progress() { return !g ? 0 : g.type === 'time' ? elapsed() / (g.value * 60) : s.words / g.value; }
   const bank = () => { base = elapsed(); since = Date.now(); s.elapsed = Math.round(base); };
 
+  const guard = lossGuard(s); openVersion(s);
   const ed = createEditor({ html: s.html, label: 'Text příběhu', placeholder: live ? 'Piš. Neopravuj, jen piš…' : 'Pokračuj v příběhu…', forwardOnly: () => s.forward && live && !s.done,
-    onChange: ({ html, words }) => { s.html = html; s.words = words; put('stories', s); if (live && !running && !s.done && !paused) { run(true); if (innerWidth < 821) root.querySelector('.prompt')?.removeAttribute('open'); } meter(); } });
+    onChange: ({ html, words }) => { guard(html, words); s.html = html; s.words = words; put('stories', s); if (live && !running && !s.done && !paused) { run(true); if (innerWidth < 821) root.querySelector('.prompt')?.removeAttribute('open'); } meter(); } });
   let paused = false;
   const time = h('b.time'), bar = h('i'), info = h('span'), counts = h('span.counts'), pauseB = iconBtn('play', 'Spustit čas', () => run(!running));
   function run(on) { if (on === running) return; if (on) { since = Date.now(); running = true; paused = false; tick = setInterval(second, 1000); } else { bank(); running = false; paused = true; clearInterval(tick); put('stories', s); } pauseB.replaceChildren(icon(on ? 'pause' : 'play')); pauseB.title = on ? 'Pozastavit čas' : 'Spustit čas'; pauseB.setAttribute('aria-label', pauseB.title); meter(); }
@@ -92,7 +94,7 @@ export function story(root, [id]) {
     p && h('details.prompt', { open: !s.plan || innerWidth > 820 }, h('summary', icon('pin', 15), p.name || `Zadání${p.genre && p.genre !== 'Mix' ? `, ${p.genre}` : ''}`), h('div.prompt-items', (p.items || []).map(i => h('p', h('small', i.label), i.text)), p.text && h('p', p.text), p.limit && h('p.lim', h('small', 'Závaží'), p.limit))),
     s.plan && beats,
     live && h('div.meter', time, info, h('div.bar', { role: 'progressbar', 'aria-label': 'Postup sprintu' }, bar), pauseB),
-    h('div.ed-bar', iconBtn('headphones', 'Hudba a zvuky', mixer, 'snd'), ed.toolbar, h('div.ed-bar-end', iconBtn('life-buoy', 'Nevím, jak dál', () => sparkDialog(t => ed.append(t))), iconBtn('lightbulb', 'Zapsat nápad bokem (Ctrl+J)', quickIdea), iconBtn('spell-check', 'Korektura', () => proofDialog(ed)), iconBtn('type', 'Vzhled textu', textStyleMenu), iconBtn('maximize-2', 'Režim soustředění (F9)', () => { focusMode(true); ed.focus(false); }))),
+    h('div.ed-bar', iconBtn('headphones', 'Hudba a zvuky', mixer, 'snd'), ed.toolbar, h('div.ed-bar-end', iconBtn('life-buoy', 'Nevím, jak dál', () => sparkDialog(t => ed.append(t))), iconBtn('lightbulb', 'Zapsat nápad bokem (Ctrl+J)', quickIdea), iconBtn('spell-check', 'Korektura', () => proofDialog(ed, () => snapshot(s, 'před korekturou'))), iconBtn('history', 'Verze textu', () => { ed.flush(); versionsDialog(s, html => { ed.set(html); ed.touched(); }); }), iconBtn('type', 'Vzhled textu', textStyleMenu), iconBtn('maximize-2', 'Režim soustředění (F9)', () => { focusMode(true); ed.focus(false); }))),
     h('div.page-scroll', { onclick: e => { if (e.target === e.currentTarget) ed.focus(); } }, h('div.page', ed.el)),
     h('div.status', counts, saveBadge())));
   meter(); drawBeats(); ed.focus();

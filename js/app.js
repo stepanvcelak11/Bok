@@ -10,8 +10,9 @@ import gym from './views/gym.js';
 import { stories, story } from './views/stories.js';
 import ideas, { quickIdea } from './views/ideas.js';
 import { celebrate } from './celebrate.js';
-import { icon } from './util.js';
-import { menu } from './ui.js';
+import { h, icon } from './util.js';
+import { menu, btn } from './ui.js';
+import { backup } from './export.js';
 import reader from './views/reader.js';
 import stats from './views/stats.js';
 import trash from './views/trash.js';
@@ -37,13 +38,24 @@ function render() {
   if (document.body.classList.contains('focus')) focusMode(false);
   document.body.dataset.view = r[0];
   drawSidebar(r);
-  const done = ROUTES[r[0]](view, r.slice(1), render) || null;
+  let done = null;
+  try { done = ROUTES[r[0]](view, r.slice(1), render) || null; }
+  catch (e) { // jedna rozbitá obrazovka nesmí zavřít cestu k ostatním ani k záloze
+    console.error(e); view.className = '';
+    view.replaceChildren(h('div.wrap', h('div.empty', h('h2', 'Tuhle obrazovku se nepodařilo otevřít'), h('p', 'Tvoje texty jsou v pořádku uložené. Zkus to znovu, nebo si pro jistotu stáhni zálohu.'), h('div.row', btn('Zkusit znovu', 'refresh-cw', () => location.reload(), 'primary'), btn('Stáhnout zálohu', 'download', () => backup()), btn('Na nástěnku', null, () => go('nastenka'))))));
+  }
   if (mine !== turn) return; // sekce mezitím přesměrovala jinam
   cleanup = done;
   view.dataset.route = r.join('-'); view.scrollTop = same ? top : 0;
 }
 
-await load();
+try { await load(); }
+catch (e) {
+  console.error(e);
+  view.replaceChildren(h('div.wrap', h('div.empty', h('h2', 'Úložiště teď neodpovídá'), h('p', 'Tvoje texty se nesmazaly, jen je zařízení právě nechce vydat. Většinou pomůže aplikaci úplně zavřít a znovu otevřít.'), h('div.row', btn('Zkusit znovu', 'refresh-cw', () => location.reload(), 'primary')))));
+  document.body.dataset.failed = '1';
+  await new Promise(() => {}); // dál se nepokračuje, ať nic nepřepíše data
+}
 if (!settings().seeded && !all('books').length && !all('stories').length) seed();
 const fresh = !settings().seeded;
 if (fresh) setSetting({ seeded: true });

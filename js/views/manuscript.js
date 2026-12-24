@@ -1,13 +1,14 @@
 // Editor knihy: strom kapitol a scén, text, panel scény.
-import { h, icon, uid, wordsLabel, num, when, htmlText, textOf, clamp } from '../util.js';
+import { h, icon, uid, wordsLabel, num, textOf, clamp } from '../util.js';
 import { get, put, settings, setSetting } from '../store.js';
-import { newScene, bookWords, chapterWords, bookCards, mentions, snapshot, snapshots, trashScene, trashChapter, restoreTrash, SCENE_STATES } from '../model.js';
+import { newScene, bookWords, chapterWords, bookCards, mentions, snapshot, trashScene, trashChapter, restoreTrash, SCENE_STATES } from '../model.js';
 import { iconBtn, btn, menu, toast, dialog, dragSort, moveById } from '../ui.js';
 import { createEditor } from '../editor.js';
 import { mixer, focusMode, saveBadge, go } from '../shell.js';
 import { avatar, cardDialog } from './world.js';
 import { quickIdea } from './ideas.js';
 import { proofDialog } from './proof.js';
+import { versionsDialog, lossGuard, openVersion } from './versions.js';
 import { sparkDialog } from './spark.js';
 import { findDialog, takeFind, searchRe } from './find.js';
 import { analyze } from '../analysis.js';
@@ -126,15 +127,14 @@ export default function manuscript(root, b, sub) {
       center.replaceChildren(h('div.empty.mid', h('p', 'Kniha je zatím prázdná.'), btn('Přidat první scénu', 'plus', () => addScene(), 'primary'))); insp.replaceChildren(); drawTree(); return;
     }
     if (b.lastScene !== scene.id) { b.lastScene = scene.id; save(); }
-    const s = scene, latest = snapshots(s.id)[0];
-    if (!latest || Date.now() - latest.at > 36e5) snapshot(s, 'automaticky');
+    const s = scene, guard = lossGuard(s); openVersion(s);
     history.replaceState(null, '', `#kniha-${b.id}-editor-${s.id}`);
     let t = 0;
-    ed = createEditor({ html: s.html, label: `Text scény ${s.title}`, placeholder: 'Začni psát…', onChange: ({ html, words }) => { s.html = html; s.words = words; put('scenes', s); if (s === scene) { sync(); clearTimeout(t); t = setTimeout(drawMentions, 900); } } });
+    ed = createEditor({ html: s.html, label: `Text scény ${s.title}`, placeholder: 'Začni psát…', onChange: ({ html, words }) => { guard(html, words); s.html = html; s.words = words; put('scenes', s); if (s === scene) { sync(); clearTimeout(t); t = setTimeout(drawMentions, 900); } } });
     const ids = order(), i = ids.indexOf(s.id), nav = (k, lab) => ids[k] ? h('button.link', { type: 'button', onclick: () => open(ids[k]) }, lab === 'prev' ? '← ' : '', get('scenes', ids[k]).title, lab === 'next' ? ' →' : '') : h('span');
     center.replaceChildren(
       h('div.ed-bar', iconBtn('list', 'Obsah knihy', () => { document.body.classList.toggle('show-tree'); }, 'only-narrow'), iconBtn('headphones', 'Hudba a zvuky', mixer, 'snd'), ed.toolbar,
-        h('div.ed-bar-end', iconBtn('life-buoy', 'Nevím, jak dál', () => sparkDialog(t => ed.append(t))), iconBtn('lightbulb', 'Zapsat nápad bokem (Ctrl+J)', quickIdea), iconBtn('spell-check', 'Korektura (F7)', proof), iconBtn('replace', 'Najít a nahradit (Ctrl+H)', () => find()), iconBtn('type', 'Vzhled textu', textStyleMenu), iconBtn('history', 'Verze scény', versions), iconBtn('maximize-2', 'Režim soustředění (F9)', () => { focusMode(true); ed.focus(false); }), iconBtn('panel-right', 'Panel scény', toggleInsp))),
+        h('div.ed-bar-end', iconBtn('life-buoy', 'Nevím, jak dál', () => sparkDialog(t => ed.append(t))), iconBtn('lightbulb', 'Zapsat nápad bokem (Ctrl+J)', quickIdea), iconBtn('spell-check', 'Korektura (F7)', proof), iconBtn('replace', 'Najít a nahradit (Ctrl+H)', () => find()), iconBtn('type', 'Vzhled textu', textStyleMenu), iconBtn('history', 'Verze textu', versions), iconBtn('maximize-2', 'Režim soustředění (F9)', () => { focusMode(true); ed.focus(false); }), iconBtn('panel-right', 'Panel scény', toggleInsp))),
       h('div.page-scroll', { onclick: e => { if (e.target === e.currentTarget) ed.focus(); } }, h('div.page',
         h('p.crumb', chapterOf(s.id)?.title),
         h('input.scene-title', { value: s.title, 'aria-label': 'Název scény', oninput: e => { s.title = e.target.value.trim() || 'Bez názvu'; put('scenes', s); const n = tree.querySelector(`[data-id="${s.id}"] .name`); if (n) n.textContent = s.title; }, onkeydown: e => { if (e.key === 'Enter') { e.preventDefault(); ed.focus(false); } } }),
@@ -173,16 +173,7 @@ export default function manuscript(root, b, sub) {
   /* ---------- verze ---------- */
   function versions() {
     ed.flush(); const s = scene;
-    dialog('Verze scény', close => {
-      const box = h('div.versions'), draw = () => {
-        const list = snapshots(s.id);
-        box.replaceChildren(...(list.length ? list.map(v => h('details', h('summary', h('span', when(v.at)), h('small', `${wordsLabel(v.words)}, ${v.reason}`)), h('p.snip', htmlText(v.html).slice(0, 600)),
-          btn('Obnovit tuto verzi', 'undo-2', () => { snapshot(s, 'před obnovením'); s.html = v.html; s.words = v.words; put('scenes', s); close(); open(s.id); toast('Verze je obnovená, předchozí text zůstal mezi verzemi'); }))) : [h('p.muted', 'Zatím tu žádná verze není.')]));
-      };
-      draw();
-      return [h('p.muted', 'Verze se ukládá sama, když scénu otevřeš po delší době. Před většími škrty si ji ulož ručně.'),
-        btn('Uložit verzi teď', 'plus', () => { toast(snapshot(s, 'ručně') ? 'Verze uložena' : 'Od poslední verze se nic nezměnilo'); draw(); }, 'primary'), box];
-    });
+    versionsDialog(s, (html, words) => { s.html = html; s.words = words; put('scenes', s); open(s.id); });
   }
 
   /* ---------- hledání a zkratky ---------- */

@@ -116,7 +116,7 @@ const groups = {
     await t.open(`kniha-${id}-editor`); await p.keyboard.press('Control+h'); await p.fill('dialog input[type=search]', 'řek'); const c = () => p.locator('dialog .results button').count(); const part = await c(); await p.click('dialog >> text=Celá slova'); assert.ok(await c() < part);
     await p.fill('dialog input[type=search]', 'Johana'); assert.ok(await c() >= 4); await p.fill('[aria-label="Nahradit za"]', 'Klára'); await p.click('text=Nahradit vše'); await p.click('dialog >> text="Nahradit"'); await p.waitForSelector('.toast >> text=Nahrazeno');
     await p.keyboard.press('Control+h'); await p.fill('dialog input[type=search]', 'Klára'); assert.ok(await c() >= 4); await p.locator('dialog .results button').first().click(); assert.equal(await p.evaluate(() => String(getSelection())), 'Klára');
-    await p.click('[aria-label="Verze scény"]'); await p.waitForSelector('.versions >> text=před nahrazením'); await p.keyboard.press('Escape');
+    await p.click('[aria-label="Verze textu"]'); await p.waitForSelector('.versions >> text=před nahrazením'); await p.keyboard.press('Escape');
     await t.open(`cteni-${id}`); assert.equal(await p.locator('.prose .ch').count(), 2); await t.open('statistiky'); assert.equal(await p.locator('.vbars button').count(), 30); assert.equal(await p.locator('.badges > div').count(), 12);
     await t.open('knihy'); await p.click('a.book'); await p.click('[aria-label="Další možnosti"]'); await p.click('.menu .danger'); await p.click('dialog >> text="Smazat"'); await p.waitForSelector('.toast >> text=je v koši'); await p.waitForSelector('.cover.add'); assert.equal(await p.locator('a.book').count(), 0); await t.open('kos'); await p.locator('.story >> text=Vrátit').first().click(); await re(() => document.querySelectorAll('.tree-list .scene').length === 3);
   },
@@ -153,6 +153,23 @@ const groups = {
     const txt = () => p.locator('.prose').innerText(); await p.click('[aria-label="Korektura (F7)"]'); assert.equal(await p.locator('.proof-list article').count(), 3); await p.click('text=Opravit najednou (2)'); await p.waitForSelector('.toast >> text=Opraveno'); assert.ok((await txt()).includes('Přišel přišel abychom zapomněli.'));
     await p.click('.proof .chips >> text=Čárky'); await p.locator('.proof-list >> text=Opravit').first().click(); await p.click('.proof-list >> text=Opravit'); assert.ok((await txt()).includes('přišel, abychom zapomněli. Věděl, že prší.')); await p.click('text=Vrátit opravy'); assert.ok((await txt()).includes('aby jsme zapoměli. Věděl že')); await p.click('.proof .chips >> text=Chyby'); await p.locator('.proof-list >> text=Ukázat').nth(1).click(); assert.equal(await p.evaluate(() => String(getSelection())), 'aby jsme');
     await p.keyboard.press('F7'); await p.locator('.proof-list >> text=Nechat být').first().click(); assert.equal(await p.locator('.proof-list article').count(), 2); await p.click('.proof-list >> text=Opravit'); await p.click('.proof >> text=Hotovo'); await p.waitForTimeout(500); await p.reload(); await p.waitForSelector('.prose'); assert.ok((await txt()).includes('Přišel přišel abychom'));
+  },
+  async 'bezpečí dat'(p, t) {
+    const id = await t.bookId(); await t.open(`kniha-${id}-editor`); await p.click('.prose'); await p.keyboard.press('Control+End');
+    // systém odpojí databázi za běhu
+    await p.evaluate(() => { const o = IDBDatabase.prototype.transaction; let n = 0; IDBDatabase.prototype.transaction = function (...a) { if (!n++) { this.close(); } return o.apply(this, a); }; });
+    await p.keyboard.type(' Po výpadku.'); await p.waitForTimeout(900); assert.equal(await p.locator('.save-state').innerText(), 'Uloženo');
+    // velké smazání nechá verzi
+    await p.keyboard.press('Control+a'); await p.keyboard.press('Delete'); await p.waitForTimeout(300); await p.click('[aria-label="Verze textu"]'); await p.waitForSelector('.versions >> text=před velkým smazáním'); await p.locator('.versions summary').first().click(); await p.locator('.versions >> text=Obnovit tuto verzi').first().click(); await p.waitForFunction(() => document.querySelector('.prose').innerText.includes('Po výpadku.'));
+    await p.waitForTimeout(700); await p.reload(); await p.waitForSelector('.prose'); assert.ok((await p.locator('.prose').innerText()).includes('Po výpadku.'));
+    // plné úložiště: text přežije v žurnálu
+    await p.evaluate(() => { IDBDatabase.prototype.transaction = () => { throw new DOMException('plno', 'QuotaExceededError'); }; console.error = () => {}; });
+    await p.click('.prose'); await p.keyboard.press('Control+End'); await p.keyboard.type(' Plný disk.'); await p.waitForSelector('.save-state >> text=Neuloženo'); await p.reload(); await p.waitForSelector('.prose'); assert.ok((await p.locator('.prose').innerText()).includes('Plný disk.'));
+    // rozbitý záznam neshodí aplikaci
+    await p.evaluate(async x => { const m = await import('./js/store.js'); m.get('books', x).chapters = null; console.error = () => {}; location.hash = 'napady'; await new Promise(r => setTimeout(r, 200)); location.hash = 'knihy'; }, id); await p.waitForSelector('text=nepodařilo otevřít'); await p.click('text=Na nástěnku').catch(() => {}); await t.open('napady'); await p.waitForSelector('.idea');
+  },
+  async 'nedostupné úložiště'(p) {
+    await p.waitForTimeout(600); await p.addInitScript(() => { indexedDB.open = () => { throw new Error('nejde'); }; console.error = () => {}; }); await p.reload(); await p.waitForSelector('text=Úložiště teď neodpovídá'); assert.equal(await p.locator('body[data-ready]').count(), 0);
   },
   async 'Word, e-kniha a import'(p, t) {
     const id = await t.bookId(); await t.open(`kniha-${id}-editor`); const out = {};

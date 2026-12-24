@@ -76,7 +76,7 @@ export function saveBadge() {
 }
 let warned = false;
 events.addEventListener('status', () => {
-  if (status.state === 'error' && !warned) { warned = true; toast('Ukládání do zařízení selhalo. Zkontroluj volné místo a raději si stáhni zálohu.', { label: 'Zkusit znovu', run: flush }, 15000); }
+  if (status.state === 'error' && !warned) { warned = true; toast('Ukládání do zařízení selhalo. Zkontroluj volné místo a raději si stáhni zálohu.', { label: 'Stáhnout zálohu', run: () => import('./export.js').then(m => m.backup()) }, 15000); }
   if (status.state === 'saved') warned = false;
 });
 

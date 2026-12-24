@@ -35,20 +35,31 @@ const readStore = s => new Promise((ok, no) => {
   r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
 });
 
+const within = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('Úložiště neodpovídá')), ms))]);
+/** Otevře databázi a sleduje, kdyby ji systém odpojil (iPhone to dělá aplikacím na pozadí). */
+async function connect(ms) {
+  const d = await within(open(DB_VERSION).catch(e => { if (e?.name === 'VersionError') return open(); throw e; }), ms);
+  d.onversionchange = () => d.close();
+  idb = d;
+}
+/** Vyhodí chybu, když data existují, ale nejdou přečíst. Nikdy se nesmí tvářit, že je aplikace prázdná. */
 export async function load() {
-  try {
-    idb = await open(DB_VERSION).catch(e => { if (e?.name === 'VersionError') return open(); throw e; });
-  } catch (e) { idb = null; console.warn('IndexedDB není dostupná, používám localStorage', e); }
-  if (idb) {
-    idb.onversionchange = () => idb.close();
-    await Promise.all(STORES.filter(s => idb.objectStoreNames.contains(s)).map(async s => { for (const o of await readStore(s)) db[s].set(o.id, o); }));
-  } else {
+  let had; try { had = localStorage['pismak:idb']; } catch {}
+  for (let i = 0; ; i++) {
     try {
-      for (const k of Object.keys(localStorage)) if (k.startsWith(LS)) {
-        const o = JSON.parse(localStorage[k]); db[k.slice(LS.length).split('/')[0]].set(o.id, o);
-      }
-    } catch {}
+      await connect(8000);
+      const rows = await within(Promise.all(STORES.filter(s => idb.objectStoreNames.contains(s)).map(async s => [s, await readStore(s)])), 20000);
+      for (const [s, list] of rows) for (const o of list) db[s].set(o.id, o);
+      try { localStorage['pismak:idb'] = '1'; } catch {}
+      break;
+    } catch (e) {
+      idb = null; console.warn('IndexedDB se nepodařilo otevřít', e);
+      if (i < 2) { await new Promise(ok => setTimeout(ok, 400 * (i + 1))); continue; }
+      if (had) throw e;
+      break;
+    }
   }
+  loadLocal();
   replayJournal();
   addEventListener('pagehide', park);
   document.addEventListener('visibilitychange', () => document.hidden && park());
@@ -56,6 +67,15 @@ export async function load() {
     for (const [s, id, o] of data) if (db[s]) { o ? db[s].set(id, o) : db[s].delete(id); }
     emit('external', data);
   };
+}
+
+/** Náhradní úložiště. Když databáze zase funguje, texty z něj se do ní převedou. */
+function loadLocal() {
+  try {
+    const keys = Object.keys(localStorage).filter(k => k.startsWith(LS));
+    for (const k of keys) { const o = JSON.parse(localStorage[k]), s = k.slice(LS.length).split('/')[0], cur = db[s]?.get(o.id); if (db[s] && (!cur || (o.updatedAt || 0) > (cur.updatedAt || 0))) { db[s].set(o.id, o); if (idb) mark(s, o.id, o); } }
+    if (idb && keys.length) flush().then(() => { if (status.state === 'saved') keys.forEach(k => localStorage.removeItem(k)); });
+  } catch (e) { console.warn('Náhradní úložiště nejde přečíst', e); }
 }
 
 function replayJournal() {
@@ -70,12 +90,14 @@ function replayJournal() {
     }
   } catch (e) { console.warn('Žurnál se nepodařilo přehrát', e); }
 }
-/** Synchronní odložení nezapsaných změn (volá se při skrytí stránky). */
+/** Synchronní odložení nezapsaných změn (při skrytí stránky a když zápis selže). */
 function park() {
   beforeFlush.forEach(f => f());
+  journal(); flush();
+}
+function journal() {
   const pending = [...(writing || new Map()).values(), ...dirty.values()];
   if (pending.length) try { localStorage[JOURNAL + tab] = JSON.stringify(pending); } catch {}
-  flush();
 }
 
 function mark(s, id, o) {
@@ -103,13 +125,17 @@ export async function flush() {
   } catch (e) {
     console.error('Uložení selhalo', e);
     writing = null; dirty = new Map([...batch, ...dirty]);
-    status.state = 'error'; status.error = e;
+    status.state = 'error'; status.error = e; journal();
     timer ||= setTimeout(flush, 3000);
   }
   emit('status');
   if (dirty.size) timer ||= setTimeout(flush, 400);
 }
-function writeIdb(batch) {
+async function writeIdb(batch) {
+  try { await tx(batch); }
+  catch (e) { if (e?.name === 'QuotaExceededError') throw e; await connect(5000); await tx(batch); } // spojení spadlo: otevřít znovu
+}
+function tx(batch) {
   return new Promise((ok, no) => {
     const known = STORES.filter(s => idb.objectStoreNames.contains(s)), t = idb.transaction(known, 'readwrite');
     for (const [s, id, o] of batch.values()) if (known.includes(s)) { o ? t.objectStore(s).put(o) : t.objectStore(s).delete(id); }
