@@ -23,6 +23,7 @@ export default function help(root) {
       ['Chci to dostat ven', 'Ikona se šipkou nahoře v knize uloží Word, e-knihu, PDF i prostý text.', to('editor', 'Do knihy')]]],
     ['Krátké příběhy', 'file-text', [
       ['Z povídky chci udělat knihu', 'V nabídce příběhu (tři tečky) zvol Proměnit v knihu.', ['Do příběhů', () => go('pribehy')]],
+      ['Chci se pochlubit kouskem textu', 'Označ ho a v nabídce (tři tečky) zvol Úryvek jako obrázek. Vznikne barevná karta, kterou uložíš nebo pošleš.', ['Do příběhů', () => go('pribehy')]],
       ['Mám víc povídek a chci sbírku', 'V Příbězích klepni na Sestavit sbírku a vyber, které do ní patří. Původní příběhy zůstanou, jak jsou.', ['Do příběhů', () => go('pribehy')]]]],
     ['Klid a soustředění', 'headphones', [
       ['Hudba a zvuky', 'Nakombinuj si déšť, ptáky, klavír a další. Každý zvuk má vlastní hlasitost a směs jde uložit.', ['Otevřít zvuky', mixer]],

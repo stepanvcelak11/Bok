@@ -1,7 +1,7 @@
 // Osnova: celá kniha jako nástěnka s kartičkami scén.
 import { h, icon, num, uid, wordsLabel } from '../util.js';
 import { get, put } from '../store.js';
-import { newScene, chapterWords, bookScenes, trashScene, restoreTrash, SCENE_STATES } from '../model.js';
+import { newScene, chapterWords, bookScenes, trashScene, trashChapter, restoreTrash, SCENE_STATES } from '../model.js';
 import { btn, iconBtn, menu, toast, dragSort, promptBox } from '../ui.js';
 import { go } from '../shell.js';
 
@@ -16,7 +16,8 @@ export default function outline(root, b, _, refresh) {
     box.replaceChildren(...b.chapters.map((c, i) => h('section.lane',
       h('header.drop', { data: { id: c.id } }, h('h2', `${c.title}`), h('small', wordsLabel(chapterWords(c))), iconBtn('ellipsis', `Možnosti kapitoly ${c.title}`, e => menu(e.currentTarget, [
         { label: 'Přejmenovat', icon: 'pencil', run: async () => { const t = await promptBox('Název kapitoly', c.title); if (t) { c.title = t; save(); draw(); } } },
-        i > 0 && { label: 'Posunout nahoru', icon: 'arrow-up', run: () => swap(i, i - 1) }, i < b.chapters.length - 1 && { label: 'Posunout dolů', icon: 'arrow-down', run: () => swap(i, i + 1) }]))),
+        i > 0 && { label: 'Posunout nahoru', icon: 'arrow-up', run: () => swap(i, i - 1) }, i < b.chapters.length - 1 && { label: 'Posunout dolů', icon: 'arrow-down', run: () => swap(i, i + 1) }, null,
+        { label: 'Smazat kapitolu', icon: 'trash-2', danger: true, run: () => { const id = trashChapter(b, c); draw(); toast(`Kapitola „${c.title}“ je v koši`, { label: 'Vrátit', run: () => { restoreTrash(id); refresh(); } }); } }]))),
       h('div.scene-grid', c.scenes.map(id => get('scenes', id)).filter(Boolean).map(s => h('article.scene-card.drop', { data: { id: s.id } },
         h('header', h('span.grip', { title: 'Přetáhnout' }, icon('grip-vertical', 15)), h('a', { href: `#kniha-${b.id}-editor-${s.id}` }, s.title), iconBtn('ellipsis', `Možnosti scény ${s.title}`, e => menu(e.currentTarget, [
           { label: 'Otevřít v editoru', icon: 'feather', run: () => open(s) },

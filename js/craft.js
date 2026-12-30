@@ -70,3 +70,14 @@ export const COURSE = [
   { name: 'Druhé čtení', minutes: 15, lesson: 'Psaní je přepisování. Nech text aspoň den ležet, pak si ho přečti nahlas. Kde zakopneš, tam je co opravit.', tip: 'Škrtni deset procent slov. Vždycky to jde.', task: 'Vezmi začátek své povídky a napiš ho znovu, kratší a jinak.' },
 ];
 export const REVISION = ['Přečti si text nahlas od začátku do konce', 'Zkus smazat první odstavec. Chybí?', 'Najdi tři obecná slova a nahraď je konkrétními', 'Poznáš, co postava chce, do pátého řádku?', 'Je v každém rozhovoru aspoň jedna věc, která se neřekne?', 'Škrtni poslední větu a rozhodni se, jestli ji vrátíš', 'Dej povídce název, který neprozradí konec', 'Pošli ji jednomu člověku'];
+
+/* ---------- rozhovor s postavou ---------- */
+export const INTERVIEW = {
+  'Každý den': ['Co uděláš jako první, když se probudíš?', 'Co nosíš pořád v kapse?', 'Jak poznají druzí, že máš špatnou náladu?', 'Co umíš líp než ostatní, a nikdo to neví?', 'Které jídlo nedokážeš odmítnout?', 'Co děláš, když jsi doma sám nebo sama?'],
+  'Minulost': ['Jaká je tvoje nejstarší vzpomínka?', 'Kdo ti jako první zlomil srdce?', 'Který den bys chtěl nebo chtěla prožít ještě jednou?', 'Co ti rodiče nikdy neodpustili?', 'Kde jsi naposledy brečel nebo brečela?', 'Čeho se nejde zbavit, i když by to bylo lepší?'],
+  'Touhy': ['Co chceš právě teď, dnes?', 'Co chceš od života, když budeš mluvit úplně vážně?', 'Komu závidíš a proč?', 'Co by se muselo stát, aby ti stačilo to, co máš?', 'Pro co by stálo za to všechno opustit?', 'Jak si představuješ svůj dům za deset let?'],
+  'Strach a tajemství': ['Čeho se bojíš, i když víš, že je to hloupost?', 'Jaká je tvoje největší lež?', 'Co by se nikdo neměl dozvědět?', 'Kdy ses zachoval nebo zachovala jako zbabělec?', 'Na co se tě lidé ptají a ty měníš téma?', 'Komu dlužíš omluvu?'],
+  'Lidé kolem': ['Komu bys zavolal nebo zavolala ve tři ráno?', 'Kdo tě zná nejlíp a co o tobě stejně neví?', 'Koho nesneseš v jedné místnosti?', 'Co o tobě říkají, když odejdeš?', 'Koho máš rád nebo ráda víc, než přiznáš?', 'Kdo tě naučil to nejdůležitější?'],
+};
+/** Otázky, které propojí dva nesouvisející nápady. */
+export const BRIDGES = ['Co když je to jeden a ten samý příběh?', 'Co když první způsobí druhé?', 'Co když obojí ví jen jeden člověk?', 'Co když se to stane ve stejný den na opačných koncích města?', 'Co když je jedno z toho lež?', 'Co když první je začátek a druhé konec?', 'Co když to vyprávějí dva lidé, kteří se nesnášejí?', 'Co když je mezi tím třicet let?'];

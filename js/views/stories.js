@@ -9,6 +9,7 @@ import { exportDialog } from '../export.js';
 import { chime } from '../ambient.js';
 import { proofDialog } from './proof.js';
 import { versionsDialog, lossGuard, openVersion } from './versions.js';
+import { quoteDialog, selected, tail } from './quote.js';
 import { sparkDialog } from './spark.js';
 import { quickIdea } from './ideas.js';
 import { REVISION, COURSE } from '../craft.js';
@@ -17,8 +18,9 @@ import { textStyleMenu } from './settings.js';
 const name = s => s.title || s.prompt?.items?.[0]?.text || s.prompt?.text || 'Příběh bez názvu';
 function toBook(s) { const b = storyToBook(s); toast('Příběh je teď první kapitolou nové knihy'); go(`kniha-${b.id}-editor`); }
 function remove(s, after) { const id = trashStory(s); after(); toast('Příběh je v koši', { label: 'Vrátit', run: () => { restoreTrash(id); go('pribehy'); } }); }
-const options = (s, after) => [
-  { label: 'Proměnit v knihu', icon: 'book-plus', run: () => toBook(s) }, { label: 'Exportovat', icon: 'download', run: () => exportDialog('story', s) }, null,
+const options = (s, after, sel = '') => [
+  { label: 'Proměnit v knihu', icon: 'book-plus', run: () => toBook(s) }, { label: 'Exportovat', icon: 'download', run: () => exportDialog('story', s) },
+  { label: 'Úryvek jako obrázek', icon: 'image', run: () => quoteDialog(sel || tail(textOf(s)) || name(s), s.title) }, null,
   { label: 'Smazat', icon: 'trash-2', danger: true, run: () => remove(s, after) }];
 
 export function storyRow(s, refresh) {
@@ -99,7 +101,7 @@ export function story(root, [id]) {
   const review = () => dialog('Druhé čtení', () => { const ok = new Set(s.checks || []); return [h('p.muted', 'Nejlíp to jde s odstupem. Odškrtávej, jak chceš.'), REVISION.map((r, i) => h('label.check', h('input', { type: 'checkbox', checked: ok.has(i), onchange: e => { e.target.checked ? ok.add(i) : ok.delete(i); s.checks = [...ok]; put('stories', s); } }), h('span', r)))]; });
 
   setTop({ title: h('input.top-title', { value: s.title, placeholder: 'Příběh bez názvu', 'aria-label': 'Název příběhu', oninput: e => { s.title = e.target.value.trim(); put('stories', s); } }),
-    actions: [s.done && iconBtn('list-checks', 'Druhé čtení', review), live ? btn('Dokončit', 'flag', finish, 'primary') : btn('Proměnit v knihu', 'book-plus', () => { ed.flush(); toBook(s); }, 'primary'), iconBtn('ellipsis', 'Další možnosti', e => { ed.flush(); menu(e.currentTarget, options(s, () => go('pribehy'))); })].filter(Boolean) });
+    actions: [s.done && iconBtn('list-checks', 'Druhé čtení', review), live ? btn('Dokončit', 'flag', finish, 'primary') : btn('Proměnit v knihu', 'book-plus', () => { ed.flush(); toBook(s); }, 'primary'), iconBtn('ellipsis', 'Další možnosti', e => { ed.flush(); menu(e.currentTarget, options(s, () => go('pribehy'), selected())); })].filter(Boolean) });
   const p = s.prompt;
   root.append(h('div.sprint',
     p && h('details.prompt', { open: !s.plan || innerWidth > 820 }, h('summary', icon('pin', 15), p.name || `Zadání${p.genre && p.genre !== 'Mix' ? `, ${p.genre}` : ''}`), h('div.prompt-items', (p.items || []).map(i => h('p', h('small', i.label), i.text)), p.text && h('p', p.text), p.limit && h('p.lim', h('small', 'Závaží'), p.limit))),

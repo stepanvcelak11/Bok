@@ -5,6 +5,7 @@ import { bookCards, bookScenes, mentionRe, trashCard, restoreTrash } from '../mo
 import { btn, menu, toast, dialog, promptBox, tagInput } from '../ui.js';
 import { shrink } from '../image.js';
 import { go } from '../shell.js';
+import { interviewDialog } from './interview.js';
 
 export const TYPES = [
   { key: 'postava', label: 'Postavy', one: 'Nová postava', name: 'Postava', icon: 'user', fields: [['vzhled', 'Vzhled'], ['povaha', 'Povaha'], ['motivace', 'Motivace'], ['tajemstvi', 'Tajemství'], ['vztahy', 'Vztahy'], ['poznamky', 'Poznámky']] },
@@ -56,7 +57,7 @@ export function cardDialog(b, c, onDone, isNew) {
           h('div.pair', h('label.field', 'Název', h('input', { value: c.name, autofocus: isNew, placeholder: c.type === 'postava' ? 'Jméno postavy' : 'Název', oninput: e => { c.name = e.target.value.trimStart(); save(); if (!c.image) drawPic(); } })),
             h('label.field', 'Kategorie', h('select', { value: c.type, onchange: e => { c.type = e.target.value; save(); drawFields(); drawPic(); } }, TYPES.map(t => h('option', { value: t.key }, t.label))))),
           h('div.field', 'Štítky', tagInput(c.tags, v => { c.tags = v; save(); })),
-          h('label.field', 'Krátký souhrn', h('textarea', { rows: 2, oninput: e => { c.summary = e.target.value; save(); } }, c.summary)), fields, extra,
+          h('label.field', 'Krátký souhrn', h('textarea', { rows: 2, oninput: e => { c.summary = e.target.value; save(); } }, c.summary)), fields, c.type === 'postava' && h('div.ask-box', h('div', h('strong', 'Zeptej se postavy'), h('small', 'Otázky na tělo. Odpovědi se uloží na kartu.')), btn('Začít rozhovor', 'message-circle', () => interviewDialog(c, save).then(drawExtra))), extra,
           h('div.field', 'Vazby na jiné karty', links),
           h('div.dlg-foot', get('cards', c.id) && btn('Smazat', 'trash-2', () => { gone = true; const id = trashCard(c); close(); toast(`Karta „${c.name}“ je v koši`, { label: 'Vrátit', run: () => go(restoreTrash(id) || 'kos') }); }, 'danger-text'), btn('Hotovo', 'check', () => close(), 'primary'))));
     }, { wide: true }).then(onDone);
