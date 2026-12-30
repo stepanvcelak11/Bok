@@ -174,4 +174,4 @@ a.book:hover .cover { transform: translateY(-4px) } .cover strong { font: 600 21
 .lane header small { white-space: nowrap }
 @media (max-width: 820px) { .quote { grid-template-columns: minmax(0, 1fr); gap: 16px } .quote canvas { max-height: 34vh } .ask-box .btn { width: 100%; justify-content: center } }
 .quote canvas:focus { outline: 0 } .card-edit .main > div > .btn { margin-bottom: 14px }
-@media (max-width: 820px) { .world-bar > p.muted { flex-basis: 100%; order: 4 } .world-bar > p.muted ~ .btn { flex: 1; justify-content: center } }
+@media (max-width: 820px) { .world-bar > p.muted { flex-basis: 100%; order: 4 } .world-bar > p.muted ~ .btn { flex: 1 1 auto; justify-content: center } }
